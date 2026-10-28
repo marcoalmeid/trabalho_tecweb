@@ -63,11 +63,17 @@ function getCapturesForState(b, r, c, player) {
     return captures;
 }
 
-function getSimpleMovesForState(b, r, c) {
+function getSimpleMovesForState(b, r, c, player) {
     const moves = [];
     const neighbors = graph[`${r},${c}`] || [];
     for (const n of neighbors) {
         if (b[n.r][n.c] === EMPTY) {
+            // Impedir movimento para trás dependendo do jogador:
+            // Brancas (WHITE) movem-se para cima (linhas menores), logo n.r > r é para trás
+            if (player === WHITE && n.r > r) continue; 
+            // Pretas (BLACK) movem-se para baixo (linhas maiores), logo n.r < r é para trás
+            if (player === BLACK && n.r < r) continue;
+
             moves.push({ fromR: r, fromC: c, toR: n.r, toC: n.c });
         }
     }
@@ -75,7 +81,7 @@ function getSimpleMovesForState(b, r, c) {
 }
 
 function getCapturesFor(r, c) { return getCapturesForState(board, r, c, board[r][c]); }
-function getSimpleMovesFor(r, c) { return getSimpleMovesForState(board, r, c); }
+function getSimpleMovesFor(r, c) { return getSimpleMovesForState(board, r, c, board[r][c]); }
 
 function getAllCapturesForPlayer(player) {
     let captures = [];
@@ -105,7 +111,8 @@ function cloneBoard(b) { return b.map(row => [...row]); }
 
 function getFullTurnsForPiece(b, r, c, player, isConsecutive) {
     let moves = isConsecutive ? getCapturesForState(b, r, c, player) : 
-                (getCapturesForState(b, r, c, player).length > 0 ? getCapturesForState(b, r, c, player) : getSimpleMovesForState(b, r, c));
+                (getCapturesForState(b, r, c, player).length > 0 ? getCapturesForState(b, r, c, player) : getSimpleMovesForState(b, r, c, player));
+
     
     if (moves.length === 0) return [];
     
@@ -146,9 +153,10 @@ function getAllPossibleTurns(b, player, mustContinueFromObj) {
                     let caps = getCapturesForState(b, r, c, player);
                     if(caps.length > 0) allTurns.push(...getFullTurnsForPiece(b, r, c, player, true));
                 } else {
-                    let moves = getSimpleMovesForState(b, r, c);
+                    let moves = getSimpleMovesForState(b, r, c, player);
                     for(let m of moves) allTurns.push([m]);
                 }
+                
             }
         }
     }
