@@ -281,6 +281,12 @@ function countPieces() {
 
 function checkGameOver() {
     const counts = countPieces();
+    
+    if (counts.white === 1 && counts.black === 1) { 
+        endGame(null, "Empate! Resta apenas 1 peça a cada jogador."); 
+        return true; 
+    }
+
     if (counts.white === 0) { endGame(BLACK, "A IA (Pretas) capturou todas as suas peças!"); return true; }
     if (counts.black === 0) { endGame(WHITE, "Você (Brancas) capturou todas as peças da IA!"); return true; }
 
@@ -304,8 +310,12 @@ function checkGameOver() {
 
 function endGame(winner, message) {
     gameOver = true;
-    const winnerName = winner === WHITE ? "Brancas" : "Pretas";
-    document.getElementById('turn-text').innerHTML = `🏆 <strong>Vitória das ${winnerName}!</strong>`;
+    if (winner === null) {
+        document.getElementById('turn-text').innerHTML = `🤝 <strong>Empate!</strong>`;
+    } else {
+        const winnerName = winner === WHITE ? "Brancas" : "Pretas";
+        document.getElementById('turn-text').innerHTML = `🏆 <strong>Vitória das ${winnerName}!</strong>`;
+    }
     document.getElementById('game-status').innerText = message;
 }
 
