@@ -1,0 +1,63 @@
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body { background: linear-gradient(135deg, #1e1e24 0%, #2a2b36 100%); color: #f1f1f1; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+.container { background: #232530; border-radius: 16px; padding: 28px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); max-width: 580px; width: 100%; display: flex; flex-direction: column; align-items: center; border: 1px solid rgba(255, 255, 255, 0.08); }
+header { text-align: center; margin-bottom: 20px; }
+header h1 { font-size: 2.2rem; letter-spacing: 2px; color: #e0a96d; text-transform: uppercase; }
+.subtitle { font-size: 0.9rem; color: #a0a0b0; margin-top: 4px; }
+.status-panel { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 24px; background: #191a22; padding: 12px 18px; border-radius: 12px; }
+.player-card { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; transition: all 0.3s ease; }
+.player-card.active { background: rgba(224, 169, 109, 0.15); border: 1px solid #e0a96d; }
+.piece-indicator { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.4); }
+.piece-indicator.white { background: radial-gradient(circle at 35% 35%, #ffffff, #cfcfcf); border: 1px solid #fff; }
+.piece-indicator.black { background: radial-gradient(circle at 35% 35%, #555555, #111111); border: 1px solid #444; }
+.player-info { display: flex; flex-direction: column; }
+.player-name { font-weight: 600; font-size: 0.95rem; }
+.pieces-count { font-size: 0.75rem; color: #8c8c9e; }
+.turn-indicator { text-align: center; }
+#turn-text { font-size: 1rem; display: block; }
+.status-message { display: block; font-size: 0.8rem; color: #e0a96d; margin-top: 3px; min-height: 1.1em; }
+
+/* MODIFIED: The wrapper now acts as the physical wooden board */
+.board-wrapper { position: relative; padding: 36px; background: #deb887; border-radius: 8px; border: 12px solid #734822; box-shadow: inset 0 0 15px rgba(0,0,0,0.3), 0 8px 20px rgba(0,0,0,0.5); margin-bottom: 15px; }
+
+/* MODIFIED: The container is exactly the bounding box of the lines */
+.board-container { position: relative; width: 310px; height: 310px; }
+
+#board-lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+line { stroke: #5c3a21; stroke-width: 2.5; stroke-linecap: round; }
+
+/* MODIFIED: Removed the CSS Grid. We will use absolute positioning */
+.board-grid { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; }
+
+/* MODIFIED: Cells are now absolutely positioned points centered exactly over intersections */
+.cell { position: absolute; width: 48px; height: 48px; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+.intersection-point { position: absolute; width: 10px; height: 10px; background: #5c3a21; border-radius: 50%; opacity: 0.6; pointer-events: none; }
+.piece { width: 44px; height: 44px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 3; transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s ease; }
+.piece.white { background: radial-gradient(circle at 35% 35%, #ffffff, #cfd0d4); box-shadow: 0 4px 8px rgba(0,0,0,0.4), inset 0 0 4px rgba(255,255,255,0.8); border: 2px solid #b0b0b8; }
+.piece.black { background: radial-gradient(circle at 35% 35%, #474747, #151515); box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 0 4px rgba(255,255,255,0.2); border: 2px solid #222222; }
+.piece.selected { transform: scale(1.18); box-shadow: 0 0 15px 4px #e0a96d; }
+.piece.must-capture { box-shadow: 0 0 12px 3px #ff4757; animation: pulse 1.2s infinite; }
+@keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.valid-move { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: rgba(46, 213, 115, 0.65); border: 2px solid #2ed573; pointer-events: none; z-index: 3; box-shadow: 0 0 8px rgba(46, 213, 115, 0.8); animation: fadePulse 1s infinite alternate; }
+.valid-capture { background: rgba(255, 71, 87, 0.65); border: 2px solid #ff4757; box-shadow: 0 0 8px rgba(255, 71, 87, 0.8); }
+@keyframes fadePulse { from { opacity: 0.6; transform: scale(0.9); } to { opacity: 1; transform: scale(1.1); } }
+.controls { margin-top: 15px; display: flex; gap: 14px; width: 100%; flex-wrap: wrap; justify-content: center; }
+.btn { flex: 1; min-width: 140px; padding: 12px 20px; border: none; border-radius: 8px; background: #e0a96d; color: #1e1e24; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s ease; }
+.btn:hover { background: #cca062; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(224, 169, 109, 0.3); }
+.btn:active { transform: translateY(0); }
+.btn-secondary { background: #393a4a; color: #f1f1f1; }
+.btn-secondary:hover { background: #4a4b5e; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+.modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.modal.hidden { display: none; }
+.modal-content { background: #232530; padding: 28px; border-radius: 14px; max-width: 460px; width: 90%; position: relative; border: 1px solid #444; }
+.modal-content h2 { color: #e0a96d; margin-bottom: 16px; }
+.modal-content ul { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.95rem; color: #d1d1dc; }
+.close-btn { position: absolute; top: 14px; right: 20px; font-size: 1.8rem; color: #a0a0b0; cursor: pointer; }
+.close-btn:hover { color: #fff; }
+@media (max-width: 480px) { 
+    .board-container { width: 240px; height: 240px; } 
+    .board-wrapper { padding: 24px; border-width: 8px; }
+    .piece { width: 36px; height: 36px; } 
+    .controls { flex-direction: column; } 
+}

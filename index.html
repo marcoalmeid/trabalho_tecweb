@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo do Alquerque vs IA</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Alquerque</h1>
+            <p class="subtitle">O clássico jogo de estratégia (vs Inteligência Artificial)</p>
+        </header>
+
+        <div class="status-panel">
+            <div class="player-card" id="card-white">
+                <div class="piece-indicator white"></div>
+                <div class="player-info">
+                    <span class="player-name">Você (Brancas)</span>
+                    <span class="pieces-count" id="count-white">12 peças</span>
+                </div>
+            </div>
+
+            <div class="turn-indicator">
+                <span id="turn-text">Vez das: <strong>Brancas</strong></span>
+                <span id="game-status" class="status-message"></span>
+            </div>
+
+            <div class="player-card" id="card-black">
+                <div class="piece-indicator black"></div>
+                <div class="player-info">
+                    <span class="player-name">IA (Pretas)</span>
+                    <span class="pieces-count" id="count-black">12 peças</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="board-wrapper">
+            <div class="board-container">
+                <svg id="board-lines" viewBox="0 0 400 400"></svg>
+                <div id="board" class="board-grid"></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="btn-reset" class="btn">Reiniciar Jogo</button>
+            <button id="btn-rules" class="btn btn-secondary">Regras</button>
+        </div>
+
+        <div id="rules-modal" class="modal hidden">
+            <div class="modal-content">
+                <span id="close-modal" class="close-btn">&times;</span>
+                <h2>Como Jogar Alquerque</h2>
+                <ul>
+                    <li><strong>Objetivo:</strong> Capturar todas as peças da Inteligência Artificial ou deixá-la sem movimentos possíveis.</li>
+                    <li><strong>Tabuleiro:</strong> Grelha de 5&times;5 com linhas retas e diagonais interligadas.</li>
+                    <li><strong>Movimento:</strong> Mova uma peça para uma casa adjacente vazia ligada por uma linha.</li>
+                    <li><strong>Captura:</strong> Salte por cima de uma peça inimiga adjacente para uma casa vazia imediatamente a seguir.</li>
+                    <li><strong>Capturas Múltiplas:</strong> Se após uma captura for possível capturar outra peça, pode e deve continuar a saltar!</li>
+                    <li><strong>Prioridade de Captura:</strong> As capturas são <strong>obrigatórias</strong> sempre que disponíveis. A IA também respeita esta regra.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="jogo.js"></script>
+</body>
+</html>
