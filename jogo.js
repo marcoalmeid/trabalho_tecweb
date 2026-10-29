@@ -18,8 +18,10 @@ const EMPTY = null;
 const HUMAN = WHITE;     // o jogador joga com as brancas (em baixo)
 const COMPUTER = BLACK;  // o computador joga com as pretas (em cima)
 
-// Regra desta implementação para evitar jogos infinitos (descrita nas Instruções)
-const MAX_PLIES_WITHOUT_CAPTURE = 30;
+// Empate por acordo mútuo: a IA aceita/propõe ao fim de tantas jogadas sem capturas,
+// e propõe no máximo uma vez em cada DRAW_OFFER_INTERVAL jogadas
+const DRAW_PLIES_WITHOUT_CAPTURE = 20;
+const DRAW_OFFER_INTERVAL = 10;
 
 // Profundidade do minimax (nível difícil) por tamanho de tabuleiro
 const MINIMAX_DEPTH = { 5: 6, 7: 5, 9: 4 };
@@ -152,6 +154,14 @@ class Rules {
             Rules.captures(board, p.r, p.c, color).length > 0 || Rules.simpleMoves(board, p.r, p.c, color).length > 0);
     }
 
+    // Já não pode haver capturas: as brancas estão todas pelo menos 2 filas acima das pretas
+    // e, como as peças não retrocedem, nunca mais ficam adjacentes ("fila de intervalo")
+    static capturesImpossible(board) {
+        const whites = board.positionsOf(WHITE), blacks = board.positionsOf(BLACK);
+        if (whites.length === 0 || blacks.length === 0) return true;
+        return Math.max(...whites.map(p => p.r)) < Math.min(...blacks.map(p => p.r)) - 1;
+    }
+
     // Todas as jogadas completas (listas de passos) de `color`. Com `capturesOnly`, havendo
     // capturas, ignora os movimentos simples (que seriam penalizados com sopro)
     static turns(board, color, capturesOnly = false) {
@@ -187,8 +197,10 @@ class Game {
         this.soproCandidates = [];     // peças do adversário que o jogador da vez pode soprar
         this.turnCapturers = [];       // peças do jogador da vez que podiam capturar no início da jogada
         this.lastMove = [];            // posições percorridas na última jogada
+        this.plies = 0;                // jogadas completas
         this.pliesWithoutCapture = 0;
-        this.consecutivePasses = 0;
+        this.drawOffer = null;         // cor que propôs o empate, à espera de resposta
+        this.drawOfferPly = -Infinity; // jogada em que foi feita a última proposta
         this.winner = undefined;       // WHITE, BLACK ou null (empate) quando o jogo acaba
         this.endReason = null;
     }
@@ -200,9 +212,14 @@ class Game {
     get mode() {
         if (this.isOver) return 'over';
         if (this.chain) return 'chain';
+        if (this.selected) return 'destination';
         if (this.soproCandidates.length > 0) return 'sopro';
-        if (!Rules.hasAnyMove(this.board, this.turn)) return 'stuck';
-        return this.selected ? 'destination' : 'select';
+        return 'select';
+    }
+
+    // Numa captura, a peça ainda pode continuar a saltar
+    canContinueChain() {
+        return this.chain !== null && Rules.captures(this.board, this.chain.r, this.chain.c, this.turn, this.chain.visited).length > 0;
     }
 
     // Passos possíveis da peça em (r, c) para o jogador da vez
@@ -231,6 +248,7 @@ class Game {
         this.soproCandidates = [];
         this.pliesWithoutCapture = 0;
         if (this.board.count(opponentOf(this.turn)) === 0) this.finish(this.turn, 'captured-all');
+        else this.checkNoMoves();
         return true;
     }
 
@@ -239,9 +257,10 @@ class Game {
         const color = this.turn;
         if (!this.chain) {
             // início da jogada: regista quem podia capturar (regra do sopro);
-            // ao jogar, perde-se a oportunidade de soprar
+            // ao jogar, perde-se a oportunidade de soprar e recusa-se o empate proposto
             this.turnCapturers = Rules.capturers(this.board, color);
             this.soproCandidates = [];
+            if (this.drawOffer === opponentOf(color)) this.drawOffer = null;
             this.lastMove = [{ r: move.fromR, c: move.fromC }];
         }
         this.board = Rules.apply(this.board, [move], color);
@@ -259,33 +278,18 @@ class Game {
             this.finish(color, 'captured-all');
             return;
         }
+        // a captura fica em curso até o jogador a terminar (endChain), mesmo sem mais saltos
         const visited = this.chain ? this.chain.visited : new Set([key(move.fromR, move.fromC)]);
         visited.add(key(move.toR, move.toC));
-        if (Rules.captures(this.board, move.toR, move.toC, color, visited).length > 0) {
-            this.chain = { r: move.toR, c: move.toC, visited };
-            this.selected = { r: move.toR, c: move.toC };
-        } else {
-            this.endTurn([], true);
-        }
+        this.chain = { r: move.toR, c: move.toC, visited };
+        this.selected = { r: move.toR, c: move.toC };
     }
 
-    // Termina uma captura múltipla antes do fim: a peça fica sujeita a sopro
-    stopChain() {
+    // Termina a captura em curso; se a peça ainda podia saltar, fica sujeita a sopro
+    endChain() {
         if (!this.chain) return false;
-        this.endTurn([{ r: this.chain.r, c: this.chain.c }], true);
-        return true;
-    }
-
-    // Só se pode passar a vez quando não há nenhuma jogada possível
-    canPass() { return !this.isOver && !this.chain && !Rules.hasAnyMove(this.board, this.turn); }
-
-    pass() {
-        if (!this.canPass()) return false;
-        this.consecutivePasses++;
-        this.soproCandidates = [];
-        this.selected = null;
-        if (this.consecutivePasses >= 2) this.finishByCount('blocked');
-        else this.turn = opponentOf(this.turn);
+        const blowable = this.canContinueChain() ? [{ r: this.chain.r, c: this.chain.c }] : [];
+        this.endTurn(blowable, true);
         return true;
     }
 
@@ -293,11 +297,16 @@ class Game {
         if (!this.isOver) this.finish(opponentOf(color), 'resign');
     }
 
-    // Com uma peça de cada lado, o jogo pode terminar empatado
-    canDraw() { return !this.isOver && this.board.count(WHITE) === 1 && this.board.count(BLACK) === 1; }
+    // Empate por acordo mútuo: um jogador propõe, o adversário aceita (ou recusa jogando)
+    offerDraw(color) {
+        if (this.isOver || this.drawOffer !== null) return false;
+        this.drawOffer = color;
+        this.drawOfferPly = this.plies;
+        return true;
+    }
 
-    draw() {
-        if (!this.canDraw()) return false;
+    acceptDraw(color) {
+        if (this.isOver || this.drawOffer !== opponentOf(color)) return false;
         this.finish(null, 'draw');
         return true;
     }
@@ -305,20 +314,18 @@ class Game {
     endTurn(blowable, captured) {
         this.chain = null;
         this.selected = null;
-        this.consecutivePasses = 0;
+        this.plies++;
         this.pliesWithoutCapture = captured ? 0 : this.pliesWithoutCapture + 1;
-        if (this.pliesWithoutCapture >= MAX_PLIES_WITHOUT_CAPTURE) {
-            this.finishByCount('no-captures');
-            return;
-        }
         this.turn = opponentOf(this.turn);
         this.soproCandidates = blowable;
+        this.checkNoMoves();
     }
 
-    // Fim por bloqueio: ganha quem tiver mais peças (empate se forem iguais)
-    finishByCount(reason) {
-        const white = this.board.count(WHITE), black = this.board.count(BLACK);
-        this.finish(white > black ? WHITE : black > white ? BLACK : null, reason);
+    // Perde o jogador da vez que não tem jogadas válidas (depois de um eventual sopro)
+    checkNoMoves() {
+        if (!this.isOver && this.soproCandidates.length === 0 && !Rules.hasAnyMove(this.board, this.turn)) {
+            this.finish(opponentOf(this.turn), 'no-moves');
+        }
     }
 
     finish(winner, reason) {
@@ -327,6 +334,7 @@ class Game {
         this.chain = null;
         this.selected = null;
         this.soproCandidates = [];
+        this.drawOffer = null;
     }
 }
 
@@ -361,12 +369,22 @@ class AI {
         return randomOf(candidates.filter(p => threat(p) === best));
     }
 
+    // Propõe empate quando já não pode haver capturas ou já não as há há muitas jogadas
+    wantsDraw(game) {
+        return Rules.capturesImpossible(game.board) || game.pliesWithoutCapture >= DRAW_PLIES_WITHOUT_CAPTURE;
+    }
+
+    // Aceita nas mesmas situações ou quando tem menos peças (decisão determinística)
+    acceptsDraw(game) {
+        return this.wantsDraw(game) || game.board.count(this.color) < game.board.count(opponentOf(this.color));
+    }
+
     bestByMinimax(board) {
         const depth = MINIMAX_DEPTH[board.size] || 2;
         let bestTurn = null, bestValue = -Infinity;
         for (const turn of Rules.turns(board, this.color, true)) {
             const next = Rules.apply(board, turn, this.color);
-            const value = this.minimax(next, depth - 1, -Infinity, Infinity, false, false) + Math.random() * 0.05;
+            const value = this.minimax(next, depth - 1, -Infinity, Infinity, false) + Math.random() * 0.05;
             if (value > bestValue) {
                 bestValue = value;
                 bestTurn = turn;
@@ -376,7 +394,7 @@ class AI {
     }
 
     // Minimax com cortes alfa-beta, avaliando pela diferença de peças
-    minimax(board, depth, alpha, beta, maximizing, previousPassed) {
+    minimax(board, depth, alpha, beta, maximizing) {
         const mine = board.count(this.color), theirs = board.count(opponentOf(this.color));
         if (theirs === 0) return 1000 + depth;
         if (mine === 0) return -1000 - depth;
@@ -384,15 +402,12 @@ class AI {
 
         const color = maximizing ? this.color : opponentOf(this.color);
         const turns = Rules.turns(board, color, true);
-        if (turns.length === 0) {
-            // sem jogadas passa a vez; se o outro também passou, ganha quem tiver mais peças
-            if (previousPassed) return Math.sign(mine - theirs) * 500;
-            return this.minimax(board, depth - 1, alpha, beta, !maximizing, true);
-        }
+        // sem jogadas válidas, o jogador da vez perde
+        if (turns.length === 0) return maximizing ? -1000 - depth : 1000 + depth;
 
         let best = maximizing ? -Infinity : Infinity;
         for (const turn of turns) {
-            const value = this.minimax(Rules.apply(board, turn, color), depth - 1, alpha, beta, !maximizing, false);
+            const value = this.minimax(Rules.apply(board, turn, color), depth - 1, alpha, beta, !maximizing);
             if (maximizing) {
                 best = Math.max(best, value);
                 alpha = Math.max(alpha, value);
@@ -452,6 +467,10 @@ class BoardView {
         const svg = document.createElementNS(SVG_NS, 'svg');
         svg.setAttribute('class', 'board-lines');
         svg.setAttribute('viewBox', '0 0 100 100');
+        // atributos de apresentação herdados pelas linhas
+        svg.setAttribute('stroke', '#5c3a21');
+        svg.setAttribute('stroke-width', '0.7');
+        svg.setAttribute('stroke-linecap', 'round');
         for (let r = 0; r < board.size; r++) {
             for (let c = 0; c < board.size; c++) {
                 for (const n of board.neighbors(r, c)) {
@@ -563,6 +582,7 @@ class App {
         this.level = null;
         this.recorded = false;
         this.blown = null;       // última peça do jogador soprada pelo computador
+        this.drawRefusedPly = null; // jogada em que o computador recusou o empate do jogador
         this.aiTimer = null;
         this.flashTimer = null;
         this.view = new BoardView(byId('board'), (r, c) => this.onCellClick(r, c));
@@ -622,15 +642,7 @@ class App {
     // ----- Comandos -----
     bindCommands() {
         byId('btn-start').addEventListener('click', () => this.startGame());
-        byId('btn-pass').addEventListener('click', () => {
-            if (this.inProgress() && this.game.turn === HUMAN && this.game.pass()) {
-                this.log('Passou a vez.');
-                this.update();
-            }
-        });
-        byId('btn-draw').addEventListener('click', () => {
-            if (this.inProgress() && this.game.draw()) this.update();
-        });
+        byId('btn-draw').addEventListener('click', () => this.onDrawClick());
         byId('btn-resign').addEventListener('click', () => {
             if (!this.inProgress()) return;
             this.game.resign(HUMAN);
@@ -663,6 +675,7 @@ class App {
         this.level = config.level;
         this.recorded = false;
         this.blown = null;
+        this.drawRefusedPly = null;
         this.flash('');
         byId('msg-log').replaceChildren();
         this.log(`Novo jogo ${config.size}×${config.size}, nível ${LEVEL_NAMES[config.level]}. `
@@ -686,21 +699,24 @@ class App {
 
         if (g.chain) {
             if (samePos(g.chain, r, c)) {
-                g.stopChain();
-                this.log('Terminou a captura múltipla antes do fim: o computador pode soprar essa peça.');
+                const early = g.canContinueChain();
+                g.endChain();
+                if (early) this.log('Terminou a captura múltipla antes do fim: o computador pode soprar essa peça.');
                 return this.afterHumanMove();
             }
             const step = g.stepsFrom(g.chain.r, g.chain.c).find(m => m.toR === r && m.toC === c);
-            if (!step) return this.flash('Captura múltipla: continue a saltar com a mesma peça, ou clique nela para terminar.');
+            if (!step) {
+                return this.flash(g.canContinueChain()
+                    ? 'Captura múltipla: continue a saltar com a mesma peça, ou clique nela para terminar.'
+                    : 'Clique na peça que capturou para confirmar a jogada.');
+            }
             g.play(step);
             return this.afterHumanMove();
         }
 
         if (g.board.get(r, c) === HUMAN) {
             if (g.selected && samePos(g.selected, r, c)) g.deselect();
-            else if (!g.select(r, c)) {
-                this.flash(g.mode === 'stuck' ? 'Não tem jogadas possíveis: passe a vez.' : 'Essa peça não tem jogadas possíveis.');
-            }
+            else if (!g.select(r, c)) this.flash('Essa peça não tem jogadas possíveis.');
             return this.refresh();
         }
 
@@ -718,6 +734,24 @@ class App {
         this.update();
     }
 
+    // Propor empate ao computador, ou aceitar o empate que ele propôs
+    onDrawClick() {
+        const g = this.game;
+        if (!this.inProgress() || g.turn !== HUMAN || g.chain) return;
+        if (g.drawOffer === COMPUTER) {
+            g.acceptDraw(HUMAN);
+            this.log('Aceitou o empate proposto pelo computador.');
+        } else if (this.ai.acceptsDraw(g)) {
+            g.offerDraw(HUMAN);
+            g.acceptDraw(COMPUTER);
+            this.log('Propôs o empate e o computador aceitou.');
+        } else {
+            this.drawRefusedPly = g.plies;
+            this.log('Propôs o empate, mas o computador recusou.');
+        }
+        this.update();
+    }
+
     // ----- Jogadas do computador -----
     computerTurn(g) {
         this.aiTimer = null;
@@ -731,18 +765,18 @@ class App {
             if (g.isOver) return this.update();
         }
 
-        const turn = this.ai.chooseTurn(g.board);
-        if (!turn) {
-            g.pass();
-            this.log('O computador não tem jogadas possíveis e passou a vez.');
-            return this.update();
+        if (this.ai.wantsDraw(g) && g.plies - g.drawOfferPly >= DRAW_OFFER_INTERVAL && g.offerDraw(COMPUTER)) {
+            this.log('O computador propôs o empate.');
         }
+
+        const turn = this.ai.chooseTurn(g.board);
+        if (!turn) return this.update();  // não acontece: sem jogadas, o jogo já terminou
         const n = capturesIn(turn);
         if (n > 0) this.log(`O computador capturou ${n} peça${n > 1 ? 's' : ''}.`);
         this.computerSteps(g, turn);
     }
 
-    // Executa os passos da jogada do computador, um de cada vez
+    // Executa os passos da jogada do computador, um de cada vez, e termina a captura no fim
     computerSteps(g, steps) {
         g.play(steps[0]);
         if (steps.length > 1 && g.chain && g.turn === COMPUTER) {
@@ -753,6 +787,7 @@ class App {
             }, STEP_DELAY);
             return;
         }
+        g.endChain();
         this.update();
     }
 
@@ -789,10 +824,11 @@ class App {
             : g.isOver ? 'Fim do jogo'
             : g.turn === HUMAN ? 'A sua vez' : 'Vez do computador';
 
+        const offered = playing && g.drawOffer === COMPUTER;
         byId('btn-start').disabled = playing;
         byId('btn-resign').disabled = !playing;
-        byId('btn-pass').disabled = !(playing && g.turn === HUMAN && g.canPass());
-        byId('btn-draw').disabled = !(playing && g.canDraw());
+        byId('btn-draw').textContent = offered ? 'Aceitar empate' : 'Propor empate';
+        byId('btn-draw').disabled = !(playing && g.turn === HUMAN && !g.chain && (offered || this.drawRefusedPly !== g.plies));
         byId('cfg-fields').disabled = playing;
         byId('msg-prompt').textContent = this.prompt();
     }
@@ -821,15 +857,19 @@ class App {
         if (!g) return 'Escolha a configuração e carregue em «Iniciar jogo».';
         if (g.isOver) return this.endMessage();
         if (g.turn === COMPUTER) return 'Vez do computador: a pensar…';
-        const draw = g.canDraw() ? ' Com uma peça de cada lado, também pode carregar em «Empatar».' : '';
-        return this.turnPrompt(g) + draw;
+        const offer = g.drawOffer === COMPUTER && !g.chain
+            ? 'O computador propôs o empate: carregue em «Aceitar empate», ou jogue para recusar. ' : '';
+        return offer + this.turnPrompt(g);
     }
 
     turnPrompt(g) {
         switch (g.mode) {
-            case 'sopro': return 'O computador não capturou quando podia: pode soprar (retirar) uma das peças com contorno vermelho, ou ignorar e jogar.';
-            case 'chain': return 'Captura múltipla: clique no próximo salto, ou na própria peça para terminar a jogada.';
-            case 'stuck': return 'Não tem jogadas possíveis: carregue em «Passar a vez».';
+            case 'sopro': return Rules.hasAnyMove(g.board, HUMAN)
+                ? 'O computador não capturou quando podia: pode soprar (retirar) uma das peças com contorno vermelho, ou ignorar e jogar.'
+                : 'Não tem jogadas possíveis: sopre uma das peças com contorno vermelho (se continuar sem jogadas, perde).';
+            case 'chain': return g.canContinueChain()
+                ? 'Captura múltipla: clique no próximo salto, ou na própria peça para terminar a jogada.'
+                : 'Captura feita: clique na peça para confirmar a jogada.';
             case 'destination': return 'Escolha a posição de destino (verde: mover, vermelho: capturar).';
             default: return Rules.capturers(g.board, HUMAN).length > 0
                 ? 'A sua vez: pode capturar (peças a pulsar). Se não capturar, o computador pode soprar uma peça.'
@@ -841,10 +881,9 @@ class App {
         const g = this.game;
         const reasons = {
             'captured-all': g.winner === HUMAN ? 'capturou todas as peças do computador' : 'o computador capturou todas as suas peças',
+            'no-moves': g.winner === HUMAN ? 'o computador ficou sem jogadas possíveis' : 'ficou sem jogadas possíveis',
             'resign': 'desistiu do jogo',
-            'draw': 'resta uma peça a cada jogador',
-            'blocked': 'nenhum dos jogadores pode jogar, decide o número de peças',
-            'no-captures': `${MAX_PLIES_WITHOUT_CAPTURE} jogadas seguidas sem capturas, decide o número de peças`,
+            'draw': 'acordo mútuo entre os jogadores',
         };
         const result = g.winner === null ? '🤝 Empate' : g.winner === HUMAN ? '🏆 Vitória' : 'Derrota';
         return `${result}: ${reasons[g.endReason]}.`;

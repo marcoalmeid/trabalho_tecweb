@@ -37,13 +37,14 @@
                             <label for="cfg-size">Tamanho do tabuleiro</label>
                             <select id="cfg-size">
                                 <option value="5" selected>5 × 5</option>
-                                <option value="7">7 × 7</option>
-                                <option value="9">9 × 9</option>
+                                <option value="7">7 × 7 (variante)</option>
+                                <option value="9">9 × 9 (variante)</option>
                             </select>
 
                             <label for="cfg-opponent">Adversário</label>
                             <select id="cfg-opponent">
                                 <option value="computer" selected>Computador</option>
+                                <option value="human" disabled>Outro jogador (2.ª entrega)</option>
                             </select>
 
                             <label for="cfg-first">Primeiro a jogar</label>
@@ -66,8 +67,7 @@
                     <h2>Comandos</h2>
                     <div class="comandos">
                         <button type="button" id="btn-start" class="btn">Iniciar jogo</button>
-                        <button type="button" id="btn-pass" class="btn btn-secondary" disabled>Passar a vez</button>
-                        <button type="button" id="btn-draw" class="btn btn-secondary" disabled>Empatar</button>
+                        <button type="button" id="btn-draw" class="btn btn-secondary" disabled>Propor empate</button>
                         <button type="button" id="btn-resign" class="btn btn-secondary" disabled>Desistir</button>
                         <button type="button" id="btn-rules" class="btn btn-secondary">Instruções</button>
                         <button type="button" id="btn-ranking" class="btn btn-secondary">Classificações</button>
@@ -118,40 +118,40 @@
             <h2 id="rules-title">Instruções</h2>
 
             <h3>Objetivo</h3>
-            <p>Capturar todas as peças do adversário. Você joga com as brancas (em baixo) contra o computador, que joga com as pretas.</p>
+            <p>Capturar todas as peças do adversário ou deixá-lo sem jogadas. Você joga com as brancas (em baixo) contra o computador, que joga com as pretas.</p>
 
             <h3>Tabuleiro e peças</h3>
             <ul>
-                <li>Grelha de 5&times;5, 7&times;7 ou 9&times;9 posições, ligadas por linhas retas e diagonais. As peças ficam nas interseções.</li>
-                <li>Cada jogador ocupa as filas do seu lado e, na fila central, as posições à sua direita. Só a posição central começa vazia.</li>
+                <li>Joga-se numa grelha de 5&times;5 com 25 posições nas interseções, ligadas por linhas horizontais, verticais e diagonais.</li>
+                <li>Cada jogador começa com 12 peças: ocupa as duas filas do seu lado e, na fila central, as duas posições à sua direita. Só a posição central começa vazia.</li>
+                <li>Nesta aplicação pode também escolher as variantes 7&times;7 e 9&times;9, com a mesma disposição (24 e 40 peças por jogador).</li>
             </ul>
 
             <h3>Movimento</h3>
             <ul>
-                <li>Em cada turno move uma peça para uma posição adjacente vazia, ligada por uma linha.</li>
-                <li>As peças <strong>não podem retroceder</strong> em direção à sua fila inicial: só avançam ou andam na horizontal.</li>
-                <li>Na linha de fundo do adversário, as peças só se podem mover na horizontal.</li>
+                <li>Os jogadores alternam turnos, fazendo um movimento ou uma captura.</li>
+                <li>Um movimento leva uma peça para uma posição adjacente vazia, ligada por uma linha, <strong>sem retroceder</strong> em direção à sua fila inicial.</li>
+                <li>Na linha de fundo (a fila inicial do adversário), as peças só se podem mover na horizontal.</li>
             </ul>
 
             <h3>Capturas</h3>
             <ul>
-                <li>Captura-se saltando sobre uma peça adversária adjacente para a posição vazia logo a seguir, na mesma linha (em qualquer direção). A peça capturada sai do tabuleiro.</li>
+                <li>Captura-se saltando sobre uma peça adversária adjacente para a posição vazia logo a seguir, ao longo de uma linha. A peça capturada é retirada do tabuleiro.</li>
+                <li>Os saltos podem ser em qualquer direção, incluindo para trás: as peças na última fila podem capturar para o lado ou para trás.</li>
                 <li><strong>Capturas múltiplas:</strong> depois de capturar, a mesma peça pode continuar a saltar. A direção pode mudar, mas a peça não pode passar duas vezes pela mesma posição.</li>
                 <li>Havendo vários percursos de captura, pode escolher qualquer um (não tem de ser o que captura mais peças).</li>
             </ul>
 
             <h3>Regra do sopro</h3>
             <ul>
-                <li>Capturar é obrigatório. Se um jogador podia capturar e moveu uma peça sem capturar, ou parou uma captura múltipla quando podia continuar, o adversário pode <strong>soprar</strong> (retirar) uma das peças que podiam ter capturado.</li>
-                <li>O sopro acontece no início da jogada seguinte, antes de mover, e só se sopra 1 peça.</li>
+                <li>Sendo possível, capturar é obrigatório. Se o adversário podia capturar e moveu uma peça sem capturar, ou terminou uma captura quando ainda podia continuar a saltar, pode <strong>soprar</strong> (retirar) uma das peças que podiam ter capturado.</li>
+                <li>O sopro é opcional, acontece no início da jogada, antes de mover ou capturar, e só se sopra 1 peça.</li>
             </ul>
 
-            <h3>Passar a vez e fim do jogo</h3>
+            <h3>Fim do jogo</h3>
             <ul>
-                <li>Só se pode passar a vez quando não há nenhuma jogada possível.</li>
-                <li>Ganha quem capturar todas as peças do adversário. Quem desiste perde.</li>
-                <li>Quando resta uma peça a cada jogador, pode terminar o jogo com um empate (comando <strong>Empatar</strong>) ou continuar a jogar.</li>
-                <li>Para evitar jogos infinitos, nesta versão o jogo também termina se os dois jogadores passarem a vez seguidos, ou ao fim de 30 jogadas seguidas sem capturas. Nesse caso ganha quem tiver mais peças (empate se forem iguais).</li>
+                <li>Perde o jogador que fica <strong>sem peças</strong> ou <strong>sem jogadas válidas</strong> (movimentos ou capturas). Quem desiste também perde.</li>
+                <li>O jogo pode terminar <strong>empatado por acordo mútuo</strong>, por exemplo quando já não pode haver capturas (as peças não retrocedem e há uma fila de intervalo entre elas) ou quando já não há capturas há muitas jogadas.</li>
             </ul>
 
             <h3>Como jogar nesta aplicação</h3>
@@ -159,8 +159,9 @@
                 <li>Escolha a configuração e carregue em <strong>Iniciar jogo</strong>.</li>
                 <li>Clique numa das suas peças e depois no destino: verde para mover, vermelho para capturar. Clique de novo na peça para anular a seleção.</li>
                 <li>As peças que podem capturar pulsam.</li>
-                <li>Numa captura múltipla, continue a clicar nos saltos. Para terminar antes, clique na própria peça.</li>
+                <li>Depois de capturar, continue a clicar nos saltos seguintes. Para terminar a jogada, clique na própria peça (se ainda pudesse saltar, o computador pode soprá-la).</li>
                 <li>Quando pode soprar, as peças do computador em causa ficam com contorno vermelho tracejado: clique numa para a retirar, ou jogue para prescindir.</li>
+                <li><strong>Propor empate</strong> pede o empate ao computador, que aceita se já não puder haver capturas, se não houver capturas há 20 jogadas ou se tiver menos peças. Quando é o computador a propor, o botão passa a <strong>Aceitar empate</strong>; jogar equivale a recusar.</li>
                 <li>O cursor indica o modo: mão para escolher peça ou destino, mira para soprar, espera durante a vez do computador.</li>
                 <li>A área de <strong>Mensagens</strong> indica sempre o que fazer a seguir.</li>
             </ul>
