@@ -832,7 +832,7 @@ class App {
             case 'stuck': return 'Não tem jogadas possíveis: carregue em «Passar a vez».';
             case 'destination': return 'Escolha a posição de destino (verde: mover, vermelho: capturar).';
             default: return Rules.capturers(g.board, HUMAN).length > 0
-                ? 'A sua vez: pode capturar (peças a pulsar). Se não capturar, o computador pode soprar uma peça.'
+                ? 'A sua vez: pode capturar (peças assinaladas a vermelho). Se não capturar, o computador pode soprar uma peça.'
                 : 'A sua vez: escolha uma peça para mover.';
         }
     }
@@ -846,7 +846,7 @@ class App {
             'blocked': 'nenhum dos jogadores pode jogar, decide o número de peças',
             'no-captures': `${MAX_PLIES_WITHOUT_CAPTURE} jogadas seguidas sem capturas, decide o número de peças`,
         };
-        const result = g.winner === null ? '🤝 Empate' : g.winner === HUMAN ? '🏆 Vitória' : 'Derrota';
+        const result = g.winner === null ? 'Empate' : g.winner === HUMAN ? 'Vitória' : 'Derrota';
         return `${result}: ${reasons[g.endReason]}.`;
     }
 
