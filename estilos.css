@@ -1,6 +1,6 @@
 body {
     font-family: Arial, sans-serif;
-    background: #f3eadb;
+    background: #4a3728;
     color: #333;
     margin: 0;
     padding: 20px;
@@ -11,37 +11,62 @@ header {
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
+    max-width: 880px;
+    margin: 0 auto 10px;
+    color: #f0e6d6;
 }
 
 #logotipo {
+    font-family: Georgia, serif;
     font-size: 42px;
-    color: #7a4a1e;
-    letter-spacing: 4px;
+    color: #e8c99b;
+    letter-spacing: 6px;
     text-transform: uppercase;
 }
 
+/* As duas colunas laterais têm a mesma largura para o tabuleiro ficar ao centro */
 main {
     display: flex;
     flex-wrap: wrap;
-    gap: 30px;
+    justify-content: center;
     align-items: flex-start;
+    gap: 30px;
 }
 
-section, #mensagens {
-    background: white;
+#lateral, #mensagens {
+    width: 220px;
+    box-sizing: border-box;
+}
+
+section {
+    background: #f0e6d6;
     border-radius: 8px;
     padding: 10px 15px;
     margin-bottom: 15px;
+    box-shadow: 0 3px 8px #22170f;
 }
 
 h2 {
     font-size: 18px;
     margin-top: 0;
+    color: #7a4a1e;
 }
 
-label, select {
+label {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
+}
+
+input, select {
+    padding: 5px;
+    border: 1px solid #b59b7a;
+    border-radius: 4px;
+}
+
+select {
+    display: block;
+    width: 100%;
+    margin-top: 3px;
 }
 
 button {
@@ -51,6 +76,10 @@ button {
     border-radius: 5px;
     padding: 8px 12px;
     cursor: pointer;
+}
+
+button:enabled:hover {
+    background: #965d28;
 }
 
 button:disabled {
@@ -71,8 +100,9 @@ button:disabled {
     height: 300px;
     background: #deb887;
     border: 30px solid #deb887;
-    outline: 8px solid #7a4a1e;
-    margin: 8px 8px 20px;
+    outline: 10px solid #7a4a1e;
+    box-shadow: 0 12px 30px #1a110b;
+    margin: 10px;
 }
 
 #tabuleiro svg {
@@ -91,7 +121,7 @@ button:disabled {
     cursor: pointer;
 }
 
-.branca { background: white; box-shadow: 0 2px 4px #555; }
+.branca { background: #fbf7ef; box-shadow: 0 2px 4px #555; }
 .preta { background: #222; box-shadow: 0 2px 4px #555; }
 .selecionada { outline: 4px solid orange; }
 .destino { background: limegreen; transform: scale(0.5); }
@@ -111,10 +141,11 @@ button:disabled {
     max-width: 600px;
     max-height: 80%;
     overflow-y: auto;
-    background: white;
+    background: #f0e6d6;
     padding: 20px;
     border: 3px solid #7a4a1e;
     border-radius: 8px;
+    box-shadow: 0 10px 40px #1a110b;
 }
 
 .fechar {
@@ -131,7 +162,11 @@ table {
 }
 
 th, td {
-    border: 1px solid #ccc;
+    border: 1px solid #c9b79c;
     padding: 5px;
     text-align: center;
+}
+
+th {
+    background: #e2d3bb;
 }
