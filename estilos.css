@@ -126,6 +126,7 @@ button:disabled {
 .selecionada { outline: 4px solid orange; }
 .destino { background: limegreen; transform: scale(0.5); }
 .soprar { outline: 3px dashed red; cursor: crosshair; }
+.capturavel { outline: 3px solid #cc0000; }
 
 #aviso {
     color: #b00;

@@ -5,7 +5,7 @@ const BRANCO = 'B';
 const PRETO = 'P';
 const NOMES = { B: 'As brancas', P: 'As pretas' };
 const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
-const ESPERA = 700; // ms até o computador jogar
+const ESPERA = 800; // ms entre passos do computador
 
 function $(id) { return document.getElementById(id); }
 function outraCor(cor) { return cor === BRANCO ? PRETO : BRANCO; }
@@ -178,6 +178,21 @@ class Jogo {
         return this.tab.capturas(p.l, p.c).concat(this.tab.movimentos(p.l, p.c));
     }
 
+    // Peças do computador que o jogador pode capturar nesta jogada
+    capturaveis() {
+        if (this.fim || this.vez !== BRANCO) return [];
+        if (this.selecionada) {
+            return this.passos(this.selecionada).filter(p => p.capturada).map(p => p.capturada);
+        }
+        const lista = [];
+        for (const p of this.tab.posicoes(BRANCO)) {
+            for (const passo of this.tab.capturas(p.l, p.c)) {
+                if (!contem(lista, passo.capturada)) lista.push(passo.capturada);
+            }
+        }
+        return lista;
+    }
+
     // Clique do jogador na posição (l, c)
     clicar(l, c) {
         aviso('');
@@ -250,8 +265,17 @@ class Jogo {
             this.soprar = [];
             aviso('O computador soprou uma peça sua.');
             this.verificarFim();
+            this.atualizar();
             if (this.fim) return;
+            setTimeout(() => this.executarJogadaIA(), ESPERA);
+            return;
         }
+
+        this.executarJogadaIA();
+    }
+
+    executarJogadaIA() {
+        if (this.fim) return;
 
         // propõe empate (só uma vez) se já não há capturas há muito tempo
         if (this.semCapturas >= 20 && !this.jaPropos) {
@@ -261,15 +285,28 @@ class Jogo {
 
         const jogada = this.ia.escolher(this.tab);
         const podiam = this.tab.podemCapturar(PRETO);
-        jogada.forEach(passo => this.tab.aplicar(passo));
+        let i = 0;
 
-        const primeiro = jogada[0];
-        if (primeiro.capturada) {
-            aviso('O computador capturou ' + jogada.length + (jogada.length > 1 ? ' peças.' : ' peça.'));
-            this.terminarJogada([], true);
-        } else {
-            this.terminarJogada(podiam.map(p => igual(p, primeiro.de) ? primeiro.para : p), false);
-        }
+        const passoSeguinte = () => {
+            if (this.fim) return;
+            const passo = jogada[i];
+            this.tab.aplicar(passo);
+            i++;
+            if (i < jogada.length) {
+                this.atualizar();
+                setTimeout(passoSeguinte, ESPERA);
+            } else {
+                const primeiro = jogada[0];
+                if (primeiro.capturada) {
+                    aviso('O computador capturou ' + jogada.length + (jogada.length > 1 ? ' peças.' : ' peça.'));
+                    this.terminarJogada([], true);
+                } else {
+                    this.terminarJogada(podiam.map(p => igual(p, primeiro.de) ? primeiro.para : p), false);
+                }
+            }
+        };
+
+        passoSeguinte();
     }
 
     // Passa a vez ao adversário, que pode soprar as peças em `sopro`
@@ -317,7 +354,7 @@ class Jogo {
 
     atualizar() {
         const destinos = this.selecionada ? this.passos(this.selecionada) : [];
-        desenhar(this.tab, this.selecionada, destinos, this.vez === BRANCO ? this.soprar : []);
+        desenhar(this.tab, this.selecionada, destinos, this.vez === BRANCO ? this.soprar : [], this.capturaveis());
 
         $('btn-iniciar').disabled = !this.fim;
         $('btn-desistir').disabled = this.fim;
@@ -334,7 +371,7 @@ class Jogo {
         if (this.selecionada) return 'Escolha o destino (a verde).';
 
         let texto = 'A sua vez: escolha uma peça.';
-        if (this.soprar.length > 0) texto = 'Pode soprar uma peça do computador (contorno vermelho) ou jogar normalmente.';
+        if (this.soprar.length > 0) texto = 'Pode soprar uma peça do computador (contorno vermelho tracejado) ou jogar normalmente.';
         if (this.empateProposto) texto = 'O computador propôs empate: aceite, ou jogue para recusar. ' + texto;
         return texto;
     }
@@ -388,7 +425,7 @@ function criarTabuleiro() {
 
 const casasDiv = criarTabuleiro();
 
-function desenhar(tab, selecionada = null, destinos = [], soprar = []) {
+function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturaveis = []) {
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             const p = { l, c };
@@ -398,6 +435,7 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = []) {
             if (igual(p, selecionada)) classe += ' selecionada';
             if (destinos.some(d => igual(d.para, p))) classe += ' destino';
             if (contem(soprar, p)) classe += ' soprar';
+            if (contem(capturaveis, p)) classe += ' capturavel';
             casasDiv[l][c].className = classe;
         }
     }
