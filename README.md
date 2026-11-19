@@ -1,22 +1,22 @@
-# Alquerque — Tecnologias Web 2026/27
+# Alquerque - Tecnologias Web 2026/27
 
 1.ª entrega do trabalho prático: jogo do Alquerque (5×5) contra o computador.
 Para jogar basta abrir o `index.html` no navegador.
 
 ## Ficheiros
 
-- `index.html` — página única com as áreas pedidas (logotipo, identificação, configuração, comandos, tabuleiro, mensagens, instruções e classificações)
-- `estilos.css` — formatação e posicionamento
-- `jogo.js` — código do jogo
+- `index.html`: página única com as áreas pedidas (logotipo, identificação, configuração, comandos, tabuleiro, mensagens, instruções e classificações)
+- `estilos.css`: formatação e posicionamento
+- `jogo.js`: código do jogo
 
 ## Código
 
-- `Tabuleiro` — guarda as peças numa matriz 5×5 e calcula os movimentos, as capturas e as capturas múltiplas
-- `IA` — jogadas do computador:
+- `Tabuleiro`: guarda as peças numa matriz 5×5 e calcula os movimentos, as capturas e as capturas múltiplas
+- `IA`: jogadas do computador:
   - Fácil: jogada aleatória
   - Médio: metade das vezes prefere capturas
   - Difícil: minimax com cortes alfa-beta
-- `Jogo` — estado de um jogo (vez, peça selecionada, sopro, empate, fim) e atualização da página
+- `Jogo`: estado de um jogo (vez, peça selecionada, sopro, empate, fim) e atualização da página
 
 O tabuleiro é gerado em JavaScript: as linhas em SVG e uma `div` por cada posição.
 
