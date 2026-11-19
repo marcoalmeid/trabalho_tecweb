@@ -7,192 +7,96 @@
     <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-    <div class="container">
-        <header class="topo">
-            <div id="logotipo" class="logotipo">
-                <h1>Alquerque</h1>
-                <p class="subtitle">O clássico jogo de estratégia</p>
-            </div>
+    <header>
+        <h1 id="logotipo">Alquerque</h1>
 
-            <section id="identificacao" class="painel identificacao">
-                <h2>Identificação</h2>
-                <form id="form-login" class="login-form">
-                    <input id="login-nick" type="text" placeholder="Utilizador" aria-label="Utilizador" autocomplete="username" required>
-                    <input id="login-password" type="password" placeholder="Senha" aria-label="Senha" autocomplete="current-password" required>
-                    <button type="submit" class="btn btn-small">Entrar</button>
-                </form>
-                <div id="login-info" class="login-info hidden">
-                    <span>Olá, <strong id="login-name"></strong></span>
-                    <button type="button" id="btn-logout" class="btn btn-small btn-secondary">Sair</button>
-                </div>
+        <div id="identificacao">
+            <form id="form-login">
+                <input id="nick" placeholder="Utilizador" required>
+                <input id="senha" type="password" placeholder="Senha" required>
+                <button>Entrar</button>
+            </form>
+            <div id="sessao" class="escondido">
+                Olá, <b id="nome"></b>
+                <button id="btn-sair">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div id="lateral">
+            <section id="configuracao">
+                <h2>Configuração</h2>
+                <label>Adversário
+                    <select id="adversario">
+                        <option>Computador</option>
+                        <option disabled>Outro jogador</option>
+                    </select>
+                </label>
+                <label>Primeiro a jogar
+                    <select id="primeiro">
+                        <option value="jogador">Eu (brancas)</option>
+                        <option value="computador">Computador (pretas)</option>
+                    </select>
+                </label>
+                <label>Nível
+                    <select id="nivel">
+                        <option value="facil">Fácil</option>
+                        <option value="medio" selected>Médio</option>
+                        <option value="dificil">Difícil</option>
+                    </select>
+                </label>
             </section>
-        </header>
 
-        <main class="principal">
-            <div class="lateral">
-                <section id="configuracao" class="painel">
-                    <h2>Configuração</h2>
-                    <form id="form-config">
-                        <fieldset id="cfg-fields" class="config-fields">
-                            <label for="cfg-size">Tamanho do tabuleiro</label>
-                            <select id="cfg-size">
-                                <option value="5" selected>5 × 5</option>
-                                <option value="7">7 × 7 (variante)</option>
-                                <option value="9">9 × 9 (variante)</option>
-                            </select>
+            <section id="comandos">
+                <h2>Comandos</h2>
+                <button id="btn-iniciar">Iniciar jogo</button>
+                <button id="btn-empate" disabled>Propor empate</button>
+                <button id="btn-desistir" disabled>Desistir</button>
+                <button id="btn-instrucoes">Instruções</button>
+                <button id="btn-classificacoes">Classificações</button>
+            </section>
+        </div>
 
-                            <label for="cfg-opponent">Adversário</label>
-                            <select id="cfg-opponent">
-                                <option value="computer" selected>Computador</option>
-                                <option value="human" disabled>Outro jogador (2.ª entrega)</option>
-                            </select>
-
-                            <label for="cfg-first">Primeiro a jogar</label>
-                            <select id="cfg-first">
-                                <option value="human" selected>Eu (brancas)</option>
-                                <option value="computer">Computador (pretas)</option>
-                            </select>
-
-                            <label for="cfg-level">Nível da IA</label>
-                            <select id="cfg-level">
-                                <option value="easy">Fácil</option>
-                                <option value="medium" selected>Médio</option>
-                                <option value="hard">Difícil</option>
-                            </select>
-                        </fieldset>
-                    </form>
-                </section>
-
-                <section id="comandos" class="painel">
-                    <h2>Comandos</h2>
-                    <div class="comandos">
-                        <button type="button" id="btn-start" class="btn">Iniciar jogo</button>
-                        <button type="button" id="btn-draw" class="btn btn-secondary" disabled>Propor empate</button>
-                        <button type="button" id="btn-resign" class="btn btn-secondary" disabled>Desistir</button>
-                        <button type="button" id="btn-rules" class="btn btn-secondary">Instruções</button>
-                        <button type="button" id="btn-ranking" class="btn btn-secondary">Classificações</button>
-                    </div>
-                </section>
+        <div>
+            <div id="tabuleiro"></div>
+            <div id="mensagens">
+                <p id="mensagem">Escolha a configuração e carregue em «Iniciar jogo».</p>
+                <p id="aviso"></p>
             </div>
+        </div>
+    </main>
 
-            <div class="area-jogo">
-                <div class="status-panel">
-                    <div class="player-card" id="card-white">
-                        <div class="piece-indicator white"></div>
-                        <div class="player-info">
-                            <span class="player-name" id="name-white">Você (brancas)</span>
-                            <span class="pieces-count" id="count-white">12 peças</span>
-                        </div>
-                    </div>
-
-                    <div class="turn-indicator">
-                        <span id="turn-text">Jogo por iniciar</span>
-                    </div>
-
-                    <div class="player-card" id="card-black">
-                        <div class="piece-indicator black"></div>
-                        <div class="player-info">
-                            <span class="player-name">Computador (pretas)</span>
-                            <span class="pieces-count" id="count-black">12 peças</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="board-wrapper">
-                    <div id="board" class="board-container"></div>
-                </div>
-
-                <section id="mensagens" class="painel mensagens">
-                    <h2>Mensagens</h2>
-                    <p id="msg-prompt" class="msg-prompt" aria-live="polite"></p>
-                    <p id="msg-alert" class="msg-alert" aria-live="assertive"></p>
-                    <ol id="msg-log" class="msg-log"></ol>
-                </section>
-            </div>
-        </main>
+    <div id="instrucoes" class="painel escondido">
+        <button class="fechar">&times;</button>
+        <h2>Instruções</h2>
+        <p>Joga com as brancas (em baixo) contra o computador (pretas). Ganha quem capturar todas as peças do adversário ou o deixar sem jogadas.</p>
+        <h3>Regras</h3>
+        <ul>
+            <li>Cada peça move-se para uma posição vizinha vazia, ao longo das linhas, mas nunca para trás. Na última fila só se pode mover na horizontal.</li>
+            <li>Para capturar, salta-se por cima de uma peça adversária para a posição vazia a seguir, em qualquer direção.</li>
+            <li>Depois de capturar, a mesma peça pode continuar a saltar, mas sem passar duas vezes pela mesma posição.</li>
+            <li>Capturar é obrigatório. Se o adversário podia capturar e não o fez (ou parou a meio de uma captura múltipla), no início da jogada pode-se <b>soprar</b> (retirar) uma dessas peças.</li>
+            <li>O jogo também pode acabar empatado, por acordo entre os dois jogadores.</li>
+        </ul>
+        <h3>Como jogar</h3>
+        <ul>
+            <li>Clique numa peça sua e depois num dos destinos assinalados a verde.</li>
+            <li>Numa captura múltipla, clique nos saltos seguintes e, no fim, clique na própria peça para terminar a jogada.</li>
+            <li>Para soprar, clique numa peça do computador com contorno vermelho.</li>
+            <li>O computador aceita o empate se não houver capturas há 20 jogadas ou se tiver menos peças do que você.</li>
+        </ul>
     </div>
 
-    <div id="panel-rules" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
-        <div class="modal-content">
-            <button type="button" class="close-btn" aria-label="Fechar">&times;</button>
-            <h2 id="rules-title">Instruções</h2>
-
-            <h3>Objetivo</h3>
-            <p>Capturar todas as peças do adversário ou deixá-lo sem jogadas. Você joga com as brancas (em baixo) contra o computador, que joga com as pretas.</p>
-
-            <h3>Tabuleiro e peças</h3>
-            <ul>
-                <li>Joga-se numa grelha de 5&times;5 com 25 posições nas interseções, ligadas por linhas horizontais, verticais e diagonais.</li>
-                <li>Cada jogador começa com 12 peças: ocupa as duas filas do seu lado e, na fila central, as duas posições à sua direita. Só a posição central começa vazia.</li>
-                <li>Nesta aplicação pode também escolher as variantes 7&times;7 e 9&times;9, com a mesma disposição (24 e 40 peças por jogador).</li>
-            </ul>
-
-            <h3>Movimento</h3>
-            <ul>
-                <li>Os jogadores alternam turnos, fazendo um movimento ou uma captura.</li>
-                <li>Um movimento leva uma peça para uma posição adjacente vazia, ligada por uma linha, <strong>sem retroceder</strong> em direção à sua fila inicial.</li>
-                <li>Na linha de fundo (a fila inicial do adversário), as peças só se podem mover na horizontal.</li>
-            </ul>
-
-            <h3>Capturas</h3>
-            <ul>
-                <li>Captura-se saltando sobre uma peça adversária adjacente para a posição vazia logo a seguir, ao longo de uma linha. A peça capturada é retirada do tabuleiro.</li>
-                <li>Os saltos podem ser em qualquer direção, incluindo para trás: as peças na última fila podem capturar para o lado ou para trás.</li>
-                <li><strong>Capturas múltiplas:</strong> depois de capturar, a mesma peça pode continuar a saltar. A direção pode mudar, mas a peça não pode passar duas vezes pela mesma posição.</li>
-                <li>Havendo vários percursos de captura, pode escolher qualquer um (não tem de ser o que captura mais peças).</li>
-            </ul>
-
-            <h3>Regra do sopro</h3>
-            <ul>
-                <li>Sendo possível, capturar é obrigatório. Se o adversário podia capturar e moveu uma peça sem capturar, ou terminou uma captura quando ainda podia continuar a saltar, pode <strong>soprar</strong> (retirar) uma das peças que podiam ter capturado.</li>
-                <li>O sopro é opcional, acontece no início da jogada, antes de mover ou capturar, e só se sopra 1 peça.</li>
-            </ul>
-
-            <h3>Fim do jogo</h3>
-            <ul>
-                <li>Perde o jogador que fica <strong>sem peças</strong> ou <strong>sem jogadas válidas</strong> (movimentos ou capturas). Quem desiste também perde.</li>
-                <li>O jogo pode terminar <strong>empatado por acordo mútuo</strong>, por exemplo quando já não pode haver capturas (as peças não retrocedem e há uma fila de intervalo entre elas) ou quando já não há capturas há muitas jogadas.</li>
-            </ul>
-
-            <h3>Como jogar nesta aplicação</h3>
-            <ul>
-                <li>Escolha a configuração e carregue em <strong>Iniciar jogo</strong>.</li>
-                <li>Clique numa das suas peças e depois no destino: verde para mover, vermelho para capturar. Clique de novo na peça para anular a seleção.</li>
-                <li>As peças que podem capturar pulsam.</li>
-                <li>Depois de capturar, continue a clicar nos saltos seguintes. Para terminar a jogada, clique na própria peça (se ainda pudesse saltar, o computador pode soprá-la).</li>
-                <li>Quando pode soprar, as peças do computador em causa ficam com contorno vermelho tracejado: clique numa para a retirar, ou jogue para prescindir.</li>
-                <li><strong>Propor empate</strong> pede o empate ao computador, que aceita se já não puder haver capturas, se não houver capturas há 20 jogadas ou se tiver menos peças. Quando é o computador a propor, o botão passa a <strong>Aceitar empate</strong>; jogar equivale a recusar.</li>
-                <li>O cursor indica o modo: mão para escolher peça ou destino, mira para soprar, espera durante a vez do computador.</li>
-                <li>A área de <strong>Mensagens</strong> indica sempre o que fazer a seguir.</li>
-            </ul>
-        </div>
-    </div>
-
-    <div id="panel-ranking" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ranking-title">
-        <div class="modal-content modal-wide">
-            <button type="button" class="close-btn" aria-label="Fechar">&times;</button>
-            <h2 id="ranking-title">Classificações</h2>
-            <p class="modal-note">Jogos contra o computador nesta sessão, por jogador, tamanho do tabuleiro e nível da IA.</p>
-            <div class="table-wrapper">
-                <table class="ranking">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Jogador</th>
-                            <th>Tabuleiro</th>
-                            <th>Nível</th>
-                            <th>Jogos</th>
-                            <th>Vitórias</th>
-                            <th>Derrotas</th>
-                            <th>Empates</th>
-                            <th>% vitórias</th>
-                        </tr>
-                    </thead>
-                    <tbody id="ranking-body"></tbody>
-                </table>
-            </div>
-            <p id="ranking-empty" class="modal-note">Ainda não há jogos registados.</p>
-        </div>
+    <div id="classificacoes" class="painel escondido">
+        <button class="fechar">&times;</button>
+        <h2>Classificações</h2>
+        <table>
+            <thead>
+                <tr><th>Jogador</th><th>Nível</th><th>Vitórias</th><th>Derrotas</th><th>Empates</th></tr>
+            </thead>
+            <tbody id="tabela"></tbody>
+        </table>
     </div>
 
     <script src="jogo.js"></script>

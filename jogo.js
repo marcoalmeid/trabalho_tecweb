@@ -1,913 +1,459 @@
-/**
- * Jogo do Alquerque vs Inteligência Artificial — 1ª entrega
- *
- * Organização (orientada a objetos):
- *   Board     – estrutura de dados do tabuleiro (casas + grafo de ligações)
- *   Rules     – regras do jogo (movimentos, capturas, capturas múltiplas)
- *   Game      – estado de um jogo (turnos, modos, sopro, passar a vez, fim)
- *   AI        – jogadas do computador, em 3 níveis
- *   BoardView – gera o tabuleiro na DOM a partir de um Board
- *   Ranking   – tabela classificativa dos jogos contra o computador
- *   App       – liga as áreas da página (configuração, comandos, mensagens, ...)
- */
+// Alquerque - 1ª entrega de Tecnologias Web
+// O jogador joga com as brancas (em baixo) e o computador com as pretas (em cima).
 
-const WHITE = 'W';
-const BLACK = 'B';
-const EMPTY = null;
+const BRANCO = 'B';
+const PRETO = 'P';
+const NOMES = { B: 'As brancas', P: 'As pretas' };
+const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
+const ESPERA = 700; // ms até o computador jogar
 
-const HUMAN = WHITE;     // o jogador joga com as brancas (em baixo)
-const COMPUTER = BLACK;  // o computador joga com as pretas (em cima)
+function $(id) { return document.getElementById(id); }
+function outraCor(cor) { return cor === BRANCO ? PRETO : BRANCO; }
+function igual(a, b) { return a && b && a.l === b.l && a.c === b.c; }
+function contem(lista, p) { return lista.some(q => igual(q, p)); }
+function aleatorio(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+function dentro(l, c) { return l >= 0 && l < 5 && c >= 0 && c < 5; }
 
-// Empate por acordo mútuo: a IA aceita/propõe ao fim de tantas jogadas sem capturas,
-// e propõe no máximo uma vez em cada DRAW_OFFER_INTERVAL jogadas
-const DRAW_PLIES_WITHOUT_CAPTURE = 20;
-const DRAW_OFFER_INTERVAL = 10;
-
-// Profundidade do minimax (nível difícil) por tamanho de tabuleiro
-const MINIMAX_DEPTH = { 5: 6, 7: 5, 9: 4 };
-
-const AI_DELAY = 600;    // ms antes de o computador jogar
-const STEP_DELAY = 500;  // ms entre os saltos de uma captura múltipla do computador
-
-const LEVEL_NAMES = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
-
-function opponentOf(color) { return color === WHITE ? BLACK : WHITE; }
-function key(r, c) { return `${r},${c}`; }
-function samePos(p, r, c) { return p.r === r && p.c === c; }
-function randomOf(list) { return list[Math.floor(Math.random() * list.length)]; }
-function capturesIn(steps) { return steps.filter(m => m.capturedR !== undefined).length; }
-
-// -------------------------------------------------------------------------------------
-// TABULEIRO
-// -------------------------------------------------------------------------------------
-class Board {
-    constructor(size, cells, graph) {
-        this.size = size;
-        this.cells = cells;
-        this.graph = graph || Board.buildGraph(size);
-    }
-
-    // Ligações entre posições: ortogonais em todas; diagonais só nas posições com (r + c) par
-    static buildGraph(size) {
-        const graph = {};
-        for (let r = 0; r < size; r++) {
-            for (let c = 0; c < size; c++) {
-                const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-                if ((r + c) % 2 === 0) dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
-                graph[key(r, c)] = dirs
-                    .filter(([dr, dc]) => r + dr >= 0 && r + dr < size && c + dc >= 0 && c + dc < size)
-                    .map(([dr, dc]) => ({ r: r + dr, c: c + dc, dr, dc }));
-            }
-        }
-        return graph;
-    }
-
-    // Disposição inicial: cada jogador ocupa as filas do seu lado e, na fila central,
-    // as posições à sua direita; só a posição central fica vazia
-    static initial(size) {
-        const m = (size - 1) / 2;
-        const cells = [];
-        for (let r = 0; r < size; r++) {
-            const row = [];
-            for (let c = 0; c < size; c++) {
-                if (r < m || (r === m && c < m)) row.push(BLACK);
-                else if (r > m || (r === m && c > m)) row.push(WHITE);
-                else row.push(EMPTY);
-            }
-            cells.push(row);
-        }
-        return new Board(size, cells);
-    }
-
-    get(r, c) { return this.cells[r][c]; }
-    set(r, c, value) { this.cells[r][c] = value; }
-    inside(r, c) { return r >= 0 && r < this.size && c >= 0 && c < this.size; }
-    neighbors(r, c) { return this.graph[key(r, c)]; }
-    clone() { return new Board(this.size, this.cells.map(row => [...row]), this.graph); }
-
-    count(color) {
-        let n = 0;
-        for (const row of this.cells) for (const cell of row) if (cell === color) n++;
-        return n;
-    }
-
-    positionsOf(color) {
-        const list = [];
-        for (let r = 0; r < this.size; r++) {
-            for (let c = 0; c < this.size; c++) if (this.cells[r][c] === color) list.push({ r, c });
-        }
-        return list;
-    }
+// Direções das linhas que saem de (l, c): todas as posições têm horizontais e verticais,
+// e as posições com l + c par têm também diagonais
+function direcoes(l, c) {
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    if ((l + c) % 2 === 0) dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
+    return dirs;
 }
 
-// -------------------------------------------------------------------------------------
-// REGRAS
-// -------------------------------------------------------------------------------------
-class Rules {
-    // Sentido em que cada cor avança: brancas sobem (linhas menores), pretas descem
-    static forward(color) { return color === WHITE ? -1 : 1; }
 
-    // Movimento simples: para uma posição adjacente vazia ligada por uma linha, sem retroceder
-    // (daqui resulta que na linha de fundo do adversário só se anda na horizontal)
-    static simpleMoves(board, r, c, color) {
-        const back = -Rules.forward(color);
-        return board.neighbors(r, c)
-            .filter(n => n.dr !== back && board.get(n.r, n.c) === EMPTY)
-            .map(n => ({ fromR: r, fromC: c, toR: n.r, toC: n.c }));
-    }
+// ---------------- Tabuleiro ----------------
+// casas[l][c] é BRANCO, PRETO ou null (vazia). Uma posição é um objeto {l, c}.
+// Um passo é { de, para, capturada } e uma jogada é uma lista de passos.
 
-    // Captura: saltar sobre uma peça adversária adjacente para a posição vazia seguinte, na
-    // mesma linha e em qualquer direção. `visited` tem as posições por onde a peça já passou
-    // nesta jogada, às quais não pode voltar
-    static captures(board, r, c, color, visited) {
-        const opponent = opponentOf(color);
-        const result = [];
-        for (const n of board.neighbors(r, c)) {
-            const toR = n.r + n.dr, toC = n.c + n.dc;
-            if (board.get(n.r, n.c) === opponent && board.inside(toR, toC) && board.get(toR, toC) === EMPTY
-                && !(visited && visited.has(key(toR, toC)))) {
-                result.push({ fromR: r, fromC: c, toR, toC, capturedR: n.r, capturedC: n.c });
-            }
-        }
-        return result;
-    }
-
-    // Todos os percursos completos de captura (capturas múltiplas) a partir de (r, c)
-    static captureChains(board, r, c, color, visited = new Set([key(r, c)])) {
-        const chains = [];
-        for (const m of Rules.captures(board, r, c, color, visited)) {
-            const next = Rules.apply(board, [m], color);
-            const rest = Rules.captureChains(next, m.toR, m.toC, color, new Set(visited).add(key(m.toR, m.toC)));
-            if (rest.length === 0) chains.push([m]);
-            else for (const chain of rest) chains.push([m, ...chain]);
-        }
-        return chains;
-    }
-
-    // Peças de `color` que podem capturar
-    static capturers(board, color) {
-        return board.positionsOf(color).filter(p => Rules.captures(board, p.r, p.c, color).length > 0);
-    }
-
-    static hasAnyMove(board, color) {
-        return board.positionsOf(color).some(p =>
-            Rules.captures(board, p.r, p.c, color).length > 0 || Rules.simpleMoves(board, p.r, p.c, color).length > 0);
-    }
-
-    // Já não pode haver capturas: as brancas estão todas pelo menos 2 filas acima das pretas
-    // e, como as peças não retrocedem, nunca mais ficam adjacentes ("fila de intervalo")
-    static capturesImpossible(board) {
-        const whites = board.positionsOf(WHITE), blacks = board.positionsOf(BLACK);
-        if (whites.length === 0 || blacks.length === 0) return true;
-        return Math.max(...whites.map(p => p.r)) < Math.min(...blacks.map(p => p.r)) - 1;
-    }
-
-    // Todas as jogadas completas (listas de passos) de `color`. Com `capturesOnly`, havendo
-    // capturas, ignora os movimentos simples (que seriam penalizados com sopro)
-    static turns(board, color, capturesOnly = false) {
-        const captures = [], moves = [];
-        for (const p of board.positionsOf(color)) {
-            captures.push(...Rules.captureChains(board, p.r, p.c, color));
-            for (const m of Rules.simpleMoves(board, p.r, p.c, color)) moves.push([m]);
-        }
-        return capturesOnly && captures.length > 0 ? captures : captures.concat(moves);
-    }
-
-    // Devolve um novo tabuleiro com os passos aplicados
-    static apply(board, steps, color) {
-        const next = board.clone();
-        for (const m of steps) {
-            next.set(m.fromR, m.fromC, EMPTY);
-            next.set(m.toR, m.toC, color);
-            if (m.capturedR !== undefined) next.set(m.capturedR, m.capturedC, EMPTY);
-        }
-        return next;
-    }
-}
-
-// -------------------------------------------------------------------------------------
-// ESTADO DE UM JOGO
-// -------------------------------------------------------------------------------------
-class Game {
-    constructor(size, firstColor) {
-        this.board = Board.initial(size);
-        this.turn = firstColor;
-        this.selected = null;          // peça selecionada {r, c}
-        this.chain = null;             // captura múltipla em curso {r, c, visited}
-        this.soproCandidates = [];     // peças do adversário que o jogador da vez pode soprar
-        this.turnCapturers = [];       // peças do jogador da vez que podiam capturar no início da jogada
-        this.lastMove = [];            // posições percorridas na última jogada
-        this.plies = 0;                // jogadas completas
-        this.pliesWithoutCapture = 0;
-        this.drawOffer = null;         // cor que propôs o empate, à espera de resposta
-        this.drawOfferPly = -Infinity; // jogada em que foi feita a última proposta
-        this.winner = undefined;       // WHITE, BLACK ou null (empate) quando o jogo acaba
-        this.endReason = null;
-    }
-
-    get size() { return this.board.size; }
-    get isOver() { return this.winner !== undefined; }
-
-    // Modo de interação atual do jogador da vez
-    get mode() {
-        if (this.isOver) return 'over';
-        if (this.chain) return 'chain';
-        if (this.selected) return 'destination';
-        if (this.soproCandidates.length > 0) return 'sopro';
-        return 'select';
-    }
-
-    // Numa captura, a peça ainda pode continuar a saltar
-    canContinueChain() {
-        return this.chain !== null && Rules.captures(this.board, this.chain.r, this.chain.c, this.turn, this.chain.visited).length > 0;
-    }
-
-    // Passos possíveis da peça em (r, c) para o jogador da vez
-    stepsFrom(r, c) {
-        if (this.isOver || this.board.get(r, c) !== this.turn) return [];
-        if (this.chain) {
-            return samePos(this.chain, r, c) ? Rules.captures(this.board, r, c, this.turn, this.chain.visited) : [];
-        }
-        return Rules.captures(this.board, r, c, this.turn).concat(Rules.simpleMoves(this.board, r, c, this.turn));
-    }
-
-    select(r, c) {
-        if (this.chain || this.stepsFrom(r, c).length === 0) return false;
-        this.selected = { r, c };
-        return true;
-    }
-
-    deselect() { if (!this.chain) this.selected = null; }
-
-    canBlow(r, c) { return this.soproCandidates.some(p => samePos(p, r, c)); }
-
-    // Sopro: no início da jogada, retira uma peça do adversário que não capturou quando podia
-    blow(r, c) {
-        if (!this.canBlow(r, c)) return false;
-        this.board.set(r, c, EMPTY);
-        this.soproCandidates = [];
-        this.pliesWithoutCapture = 0;
-        if (this.board.count(opponentOf(this.turn)) === 0) this.finish(this.turn, 'captured-all');
-        else this.checkNoMoves();
-        return true;
-    }
-
-    // Executa um passo da jogada: um movimento simples ou um salto de captura
-    play(move) {
-        const color = this.turn;
-        if (!this.chain) {
-            // início da jogada: regista quem podia capturar (regra do sopro);
-            // ao jogar, perde-se a oportunidade de soprar e recusa-se o empate proposto
-            this.turnCapturers = Rules.capturers(this.board, color);
-            this.soproCandidates = [];
-            if (this.drawOffer === opponentOf(color)) this.drawOffer = null;
-            this.lastMove = [{ r: move.fromR, c: move.fromC }];
-        }
-        this.board = Rules.apply(this.board, [move], color);
-        this.lastMove.push({ r: move.toR, c: move.toC });
-        this.selected = null;
-
-        if (move.capturedR === undefined) {
-            // não capturou: as peças que podiam ter capturado ficam sujeitas a sopro
-            const blowable = this.turnCapturers.map(p =>
-                samePos(p, move.fromR, move.fromC) ? { r: move.toR, c: move.toC } : p);
-            this.endTurn(blowable, false);
-            return;
-        }
-        if (this.board.count(opponentOf(color)) === 0) {
-            this.finish(color, 'captured-all');
-            return;
-        }
-        // a captura fica em curso até o jogador a terminar (endChain), mesmo sem mais saltos
-        const visited = this.chain ? this.chain.visited : new Set([key(move.fromR, move.fromC)]);
-        visited.add(key(move.toR, move.toC));
-        this.chain = { r: move.toR, c: move.toC, visited };
-        this.selected = { r: move.toR, c: move.toC };
-    }
-
-    // Termina a captura em curso; se a peça ainda podia saltar, fica sujeita a sopro
-    endChain() {
-        if (!this.chain) return false;
-        const blowable = this.canContinueChain() ? [{ r: this.chain.r, c: this.chain.c }] : [];
-        this.endTurn(blowable, true);
-        return true;
-    }
-
-    resign(color) {
-        if (!this.isOver) this.finish(opponentOf(color), 'resign');
-    }
-
-    // Empate por acordo mútuo: um jogador propõe, o adversário aceita (ou recusa jogando)
-    offerDraw(color) {
-        if (this.isOver || this.drawOffer !== null) return false;
-        this.drawOffer = color;
-        this.drawOfferPly = this.plies;
-        return true;
-    }
-
-    acceptDraw(color) {
-        if (this.isOver || this.drawOffer !== opponentOf(color)) return false;
-        this.finish(null, 'draw');
-        return true;
-    }
-
-    endTurn(blowable, captured) {
-        this.chain = null;
-        this.selected = null;
-        this.plies++;
-        this.pliesWithoutCapture = captured ? 0 : this.pliesWithoutCapture + 1;
-        this.turn = opponentOf(this.turn);
-        this.soproCandidates = blowable;
-        this.checkNoMoves();
-    }
-
-    // Perde o jogador da vez que não tem jogadas válidas (depois de um eventual sopro)
-    checkNoMoves() {
-        if (!this.isOver && this.soproCandidates.length === 0 && !Rules.hasAnyMove(this.board, this.turn)) {
-            this.finish(opponentOf(this.turn), 'no-moves');
-        }
-    }
-
-    finish(winner, reason) {
-        this.winner = winner;
-        this.endReason = reason;
-        this.chain = null;
-        this.selected = null;
-        this.soproCandidates = [];
-        this.drawOffer = null;
-    }
-}
-
-// -------------------------------------------------------------------------------------
-// LÓGICA DA IA
-// -------------------------------------------------------------------------------------
-class AI {
-    constructor(color, level) {
-        this.color = color;
-        this.level = level;
-    }
-
-    // Escolhe uma jogada completa (lista de passos), ou null se não houver jogadas
-    chooseTurn(board) {
-        const turns = Rules.turns(board, this.color);
-        if (turns.length === 0) return null;
-        if (this.level === 'easy') return randomOf(turns);
-        // nível médio: a cada jogada escolhe ao acaso entre jogada aleatória e preferir capturas
-        if (this.level === 'medium') return Math.random() < 0.5 ? randomOf(turns) : AI.mostCaptures(turns);
-        return this.bestByMinimax(board);
-    }
-
-    static mostCaptures(turns) {
-        const best = Math.max(...turns.map(capturesIn));
-        return randomOf(turns.filter(t => capturesIn(t) === best));
-    }
-
-    // Sopra sempre que pode, de preferência uma peça que ameace capturar
-    chooseSopro(board, candidates) {
-        const threat = p => Rules.captures(board, p.r, p.c, opponentOf(this.color)).length;
-        const best = Math.max(...candidates.map(threat));
-        return randomOf(candidates.filter(p => threat(p) === best));
-    }
-
-    // Propõe empate quando já não pode haver capturas ou já não as há há muitas jogadas
-    wantsDraw(game) {
-        return Rules.capturesImpossible(game.board) || game.pliesWithoutCapture >= DRAW_PLIES_WITHOUT_CAPTURE;
-    }
-
-    // Aceita nas mesmas situações ou quando tem menos peças (decisão determinística)
-    acceptsDraw(game) {
-        return this.wantsDraw(game) || game.board.count(this.color) < game.board.count(opponentOf(this.color));
-    }
-
-    bestByMinimax(board) {
-        const depth = MINIMAX_DEPTH[board.size] || 2;
-        let bestTurn = null, bestValue = -Infinity;
-        for (const turn of Rules.turns(board, this.color, true)) {
-            const next = Rules.apply(board, turn, this.color);
-            const value = this.minimax(next, depth - 1, -Infinity, Infinity, false) + Math.random() * 0.05;
-            if (value > bestValue) {
-                bestValue = value;
-                bestTurn = turn;
-            }
-        }
-        return bestTurn;
-    }
-
-    // Minimax com cortes alfa-beta, avaliando pela diferença de peças
-    minimax(board, depth, alpha, beta, maximizing) {
-        const mine = board.count(this.color), theirs = board.count(opponentOf(this.color));
-        if (theirs === 0) return 1000 + depth;
-        if (mine === 0) return -1000 - depth;
-        if (depth === 0) return mine - theirs;
-
-        const color = maximizing ? this.color : opponentOf(this.color);
-        const turns = Rules.turns(board, color, true);
-        // sem jogadas válidas, o jogador da vez perde
-        if (turns.length === 0) return maximizing ? -1000 - depth : 1000 + depth;
-
-        let best = maximizing ? -Infinity : Infinity;
-        for (const turn of turns) {
-            const value = this.minimax(Rules.apply(board, turn, color), depth - 1, alpha, beta, !maximizing);
-            if (maximizing) {
-                best = Math.max(best, value);
-                alpha = Math.max(alpha, value);
-            } else {
-                best = Math.min(best, value);
-                beta = Math.min(beta, value);
-            }
-            if (beta <= alpha) break;
-        }
-        return best;
-    }
-}
-
-// -------------------------------------------------------------------------------------
-// INTERFACE GRÁFICA
-// -------------------------------------------------------------------------------------
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function byId(id) { return document.getElementById(id); }
-
-class BoardView {
-    constructor(container, onCellClick) {
-        this.container = container;
-        this.size = 0;
-        container.addEventListener('click', event => {
-            const cell = event.target.closest('.cell');
-            if (cell) onCellClick(Number(cell.dataset.r), Number(cell.dataset.c));
-        });
-    }
-
-    // Gera o tabuleiro (linhas e posições) com o tamanho de `board`
-    build(board) {
-        const step = 100 / (board.size - 1);
-        this.size = board.size;
-        this.grid = document.createElement('div');
-        this.cells = [];
-        for (let r = 0; r < board.size; r++) {
-            this.cells.push([]);
-            for (let c = 0; c < board.size; c++) {
-                const cell = document.createElement('div');
-                cell.dataset.r = r;
-                cell.dataset.c = c;
-                // centra a posição sobre a interseção (r, c)
-                cell.style.left = `${c * step}%`;
-                cell.style.top = `${r * step}%`;
-                cell.style.width = `${step * 0.9}%`;
-                cell.style.height = `${step * 0.9}%`;
-                this.grid.appendChild(cell);
-                this.cells[r].push(cell);
-            }
-        }
-        this.container.replaceChildren(this.buildLines(board, step), this.grid);
-    }
-
-    // Linhas do tabuleiro em SVG, uma por cada ligação do grafo
-    buildLines(board, step) {
-        const svg = document.createElementNS(SVG_NS, 'svg');
-        svg.setAttribute('class', 'board-lines');
-        svg.setAttribute('viewBox', '0 0 100 100');
-        // atributos de apresentação herdados pelas linhas
-        svg.setAttribute('stroke', '#5c3a21');
-        svg.setAttribute('stroke-width', '0.7');
-        svg.setAttribute('stroke-linecap', 'round');
-        for (let r = 0; r < board.size; r++) {
-            for (let c = 0; c < board.size; c++) {
-                for (const n of board.neighbors(r, c)) {
-                    if (n.r < r || (n.r === r && n.c < c)) continue; // cada ligação só uma vez
-                    const line = document.createElementNS(SVG_NS, 'line');
-                    line.setAttribute('x1', c * step);
-                    line.setAttribute('y1', r * step);
-                    line.setAttribute('x2', n.c * step);
-                    line.setAttribute('y2', n.r * step);
-                    svg.appendChild(line);
-                }
-            }
-        }
-        return svg;
-    }
-
-    // Desenha as peças e as marcas; `info` indica o modo e as posições a destacar
-    render(board, info) {
-        if (board.size !== this.size) this.build(board);
-        this.grid.className = `board-grid mode-${info.mode}`;
-        const has = (list, r, c) => list.some(p => samePos(p, r, c));
-
-        for (let r = 0; r < board.size; r++) {
-            for (let c = 0; c < board.size; c++) {
-                const cell = this.cells[r][c];
-                const dot = document.createElement('div');
-                dot.className = 'intersection-point';
-                cell.replaceChildren(dot);
-                cell.className = 'cell';
-                if (has(info.lastMove, r, c)) cell.classList.add('last-move');
-                if (info.blown && samePos(info.blown, r, c)) cell.classList.add('blown');
-
-                const target = info.targets.find(m => m.toR === r && m.toC === c);
-                if (target) {
-                    const hint = document.createElement('div');
-                    hint.className = target.capturedR === undefined ? 'valid-move' : 'valid-move valid-capture';
-                    cell.appendChild(hint);
-                    cell.classList.add('target');
-                }
-
-                const color = board.get(r, c);
-                if (color === EMPTY) continue;
-                const piece = document.createElement('div');
-                piece.className = `piece ${color === WHITE ? 'white' : 'black'}`;
-                if (info.selected && samePos(info.selected, r, c)) piece.classList.add('selected');
-                if (has(info.capturers, r, c)) piece.classList.add('can-capture');
-                if (has(info.playable, r, c)) cell.classList.add('playable');
-                if (has(info.blowable, r, c)) {
-                    piece.classList.add('blowable');
-                    cell.classList.add('blowable');
-                }
-                cell.appendChild(piece);
-            }
-        }
-    }
-}
-
-class Ranking {
-    constructor(tbody, emptyMessage) {
-        this.tbody = tbody;
-        this.emptyMessage = emptyMessage;
-        this.results = [];  // { nick, size, level, outcome: 'win' | 'loss' | 'draw' }
-        this.render();
-    }
-
-    add(result) {
-        this.results.push(result);
-        this.render();
-    }
-
-    // Agrupa por jogador, tamanho e nível; ordena por % de vitórias e depois por nº de vitórias
-    rows() {
-        const groups = new Map();
-        for (const r of this.results) {
-            const id = `${r.nick}|${r.size}|${r.level}`;
-            if (!groups.has(id)) groups.set(id, { nick: r.nick, size: r.size, level: r.level, games: 0, win: 0, loss: 0, draw: 0 });
-            const group = groups.get(id);
-            group.games++;
-            group[r.outcome]++;
-        }
-        return [...groups.values()].sort((a, b) => b.win / b.games - a.win / a.games || b.win - a.win);
-    }
-
-    render() {
-        const rows = this.rows();
-        this.emptyMessage.classList.toggle('hidden', rows.length > 0);
-        this.tbody.replaceChildren(...rows.map((g, i) => {
-            const tr = document.createElement('tr');
-            const values = [i + 1, g.nick, `${g.size}×${g.size}`, LEVEL_NAMES[g.level],
-                g.games, g.win, g.loss, g.draw, `${Math.round(100 * g.win / g.games)}%`];
-            for (const value of values) {
-                const td = document.createElement('td');
-                td.textContent = value;
-                tr.appendChild(td);
-            }
-            return tr;
-        }));
-    }
-}
-
-// -------------------------------------------------------------------------------------
-// APLICAÇÃO
-// -------------------------------------------------------------------------------------
-class App {
+class Tabuleiro {
     constructor() {
-        this.nick = null;
-        this.game = null;
-        this.ai = null;
-        this.level = null;
-        this.recorded = false;
-        this.blown = null;       // última peça do jogador soprada pelo computador
-        this.drawRefusedPly = null; // jogada em que o computador recusou o empate do jogador
-        this.aiTimer = null;
-        this.flashTimer = null;
-        this.view = new BoardView(byId('board'), (r, c) => this.onCellClick(r, c));
-        this.ranking = new Ranking(byId('ranking-body'), byId('ranking-empty'));
-        this.bindIdentification();
-        this.bindConfiguration();
-        this.bindCommands();
-        this.bindPanels();
-        this.refresh();
+        this.casas = [
+            [PRETO, PRETO, PRETO, PRETO, PRETO],
+            [PRETO, PRETO, PRETO, PRETO, PRETO],
+            [PRETO, PRETO, null, BRANCO, BRANCO],
+            [BRANCO, BRANCO, BRANCO, BRANCO, BRANCO],
+            [BRANCO, BRANCO, BRANCO, BRANCO, BRANCO],
+        ];
     }
 
-    inProgress() { return this.game !== null && !this.game.isOver; }
-
-    // ----- Identificação (sem autenticação: guarda apenas o nome do jogador) -----
-    bindIdentification() {
-        byId('form-login').addEventListener('submit', event => {
-            event.preventDefault();
-            const nick = byId('login-nick').value.trim();
-            if (!nick) return;
-            this.nick = nick;
-            byId('login-password').value = '';
-            this.refreshIdentification();
-            this.log(`Bem-vindo, ${nick}.`);
-        });
-        byId('btn-logout').addEventListener('click', () => {
-            this.nick = null;
-            this.refreshIdentification();
-        });
+    copiar() {
+        const t = new Tabuleiro();
+        t.casas = this.casas.map(linha => [...linha]);
+        return t;
     }
 
-    refreshIdentification() {
-        byId('form-login').classList.toggle('hidden', this.nick !== null);
-        byId('login-info').classList.toggle('hidden', this.nick === null);
-        byId('login-name').textContent = this.nick || '';
-        byId('name-white').textContent = `${this.nick || 'Você'} (brancas)`;
+    posicoes(cor) {
+        const lista = [];
+        for (let l = 0; l < 5; l++)
+            for (let c = 0; c < 5; c++)
+                if (this.casas[l][c] === cor) lista.push({ l, c });
+        return lista;
     }
 
-    // ----- Configuração -----
-    bindConfiguration() {
-        // sem jogo a decorrer, o tabuleiro mostra a disposição inicial do tamanho escolhido
-        byId('form-config').addEventListener('change', () => {
-            if (this.inProgress()) return;
-            this.game = null;
-            this.blown = null;
-            this.refresh();
-        });
-    }
+    contar(cor) { return this.posicoes(cor).length; }
 
-    readConfig() {
-        return {
-            size: Number(byId('cfg-size').value),
-            first: byId('cfg-first').value === 'computer' ? COMPUTER : HUMAN,
-            level: byId('cfg-level').value,
-        };
-    }
-
-    // ----- Comandos -----
-    bindCommands() {
-        byId('btn-start').addEventListener('click', () => this.startGame());
-        byId('btn-draw').addEventListener('click', () => this.onDrawClick());
-        byId('btn-resign').addEventListener('click', () => {
-            if (!this.inProgress()) return;
-            this.game.resign(HUMAN);
-            this.update();
-        });
-        byId('btn-rules').addEventListener('click', () => byId('panel-rules').classList.remove('hidden'));
-        byId('btn-ranking').addEventListener('click', () => byId('panel-ranking').classList.remove('hidden'));
-    }
-
-    // Painéis sobrepostos (Instruções e Classificações): fecham no ✕, fora do painel ou com Esc
-    bindPanels() {
-        const modals = document.querySelectorAll('.modal');
-        for (const modal of modals) {
-            modal.addEventListener('click', event => {
-                if (event.target === modal || event.target.closest('.close-btn')) modal.classList.add('hidden');
-            });
+    // Movimentos simples: para uma posição vizinha vazia, sem andar para trás
+    // (por isso na última fila só se anda na horizontal)
+    movimentos(l, c) {
+        const tras = this.casas[l][c] === BRANCO ? 1 : -1; // as brancas sobem, as pretas descem
+        const lista = [];
+        for (const [dl, dc] of direcoes(l, c)) {
+            const para = { l: l + dl, c: c + dc };
+            if (dl !== tras && dentro(para.l, para.c) && this.casas[para.l][para.c] === null)
+                lista.push({ de: { l, c }, para, capturada: null });
         }
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape') for (const modal of modals) modal.classList.add('hidden');
-        });
+        return lista;
     }
 
-    startGame() {
-        if (this.inProgress()) return;
-        clearTimeout(this.aiTimer);
-        this.aiTimer = null;
-        const config = this.readConfig();
-        this.game = new Game(config.size, config.first);
-        this.ai = new AI(COMPUTER, config.level);
-        this.level = config.level;
-        this.recorded = false;
-        this.blown = null;
-        this.drawRefusedPly = null;
-        this.flash('');
-        byId('msg-log').replaceChildren();
-        this.log(`Novo jogo ${config.size}×${config.size}, nível ${LEVEL_NAMES[config.level]}. `
-            + (config.first === HUMAN ? 'Começa você.' : 'Começa o computador.'));
-        this.update();
+    // Capturas: saltar sobre uma peça adversária para a posição vazia a seguir.
+    // Numa captura múltipla a peça não pode voltar às posições em `visitadas`
+    capturas(l, c, visitadas = []) {
+        const adversario = outraCor(this.casas[l][c]);
+        const lista = [];
+        for (const [dl, dc] of direcoes(l, c)) {
+            const meio = { l: l + dl, c: c + dc };
+            const para = { l: l + 2 * dl, c: c + 2 * dc };
+            if (dentro(para.l, para.c) && this.casas[meio.l][meio.c] === adversario
+                && this.casas[para.l][para.c] === null && !contem(visitadas, para))
+                lista.push({ de: { l, c }, para, capturada: meio });
+        }
+        return lista;
     }
 
-    // ----- Jogadas do humano (cliques no tabuleiro) -----
-    onCellClick(r, c) {
-        const g = this.game;
-        this.flash('');
-        if (!g) return this.flash('Carregue em «Iniciar jogo» para começar.');
-        if (g.isOver) return this.flash('O jogo terminou. Carregue em «Iniciar jogo» para jogar outra vez.');
-        if (g.turn !== HUMAN) return this.flash('A jogada não é possível: é a vez do computador.');
+    podemCapturar(cor) {
+        return this.posicoes(cor).filter(p => this.capturas(p.l, p.c).length > 0);
+    }
 
-        if (g.canBlow(r, c)) {
-            g.blow(r, c);
-            this.log('Soprou uma peça do computador.');
-            return this.update();
+    // Todas as capturas múltiplas completas que começam em (l, c)
+    sequencias(l, c, visitadas = [{ l, c }]) {
+        const resultado = [];
+        for (const passo of this.capturas(l, c, visitadas)) {
+            const t = this.copiar();
+            t.aplicar(passo);
+            const resto = t.sequencias(passo.para.l, passo.para.c, visitadas.concat([passo.para]));
+            if (resto.length === 0) resultado.push([passo]);
+            for (const r of resto) resultado.push([passo].concat(r));
+        }
+        return resultado;
+    }
+
+    // Todas as jogadas de `cor`. Com soCapturas, se houver capturas ignora os movimentos simples
+    jogadas(cor, soCapturas = false) {
+        let capturas = [];
+        let movimentos = [];
+        for (const p of this.posicoes(cor)) {
+            capturas = capturas.concat(this.sequencias(p.l, p.c));
+            movimentos = movimentos.concat(this.movimentos(p.l, p.c).map(m => [m]));
+        }
+        if (soCapturas && capturas.length > 0) return capturas;
+        return capturas.concat(movimentos);
+    }
+
+    aplicar(passo) {
+        this.casas[passo.para.l][passo.para.c] = this.casas[passo.de.l][passo.de.c];
+        this.casas[passo.de.l][passo.de.c] = null;
+        if (passo.capturada) this.casas[passo.capturada.l][passo.capturada.c] = null;
+    }
+}
+
+
+// ---------------- Inteligência artificial (joga com as pretas) ----------------
+
+class IA {
+    constructor(nivel) {
+        this.nivel = nivel;
+    }
+
+    // Fácil: jogada ao acaso. Médio: metade das vezes prefere capturas. Difícil: minimax
+    escolher(tab) {
+        if (this.nivel === 'dificil') return this.minimax(tab, 6, -Infinity, Infinity, true).jogada;
+        const preferirCapturas = this.nivel === 'medio' && Math.random() < 0.5;
+        return aleatorio(tab.jogadas(PRETO, preferirCapturas));
+    }
+
+    // Minimax com cortes alfa-beta. Avalia o tabuleiro pela diferença de peças (pretas - brancas)
+    minimax(tab, profundidade, alfa, beta, maximizar) {
+        if (profundidade === 0) return { valor: tab.contar(PRETO) - tab.contar(BRANCO) };
+        const jogadas = tab.jogadas(maximizar ? PRETO : BRANCO, true);
+        if (jogadas.length === 0) return { valor: maximizar ? -100 : 100 }; // quem não pode jogar perde
+
+        let melhor = { valor: maximizar ? -Infinity : Infinity };
+        for (const jogada of jogadas) {
+            const t = tab.copiar();
+            jogada.forEach(passo => t.aplicar(passo));
+            const valor = this.minimax(t, profundidade - 1, alfa, beta, !maximizar).valor;
+            if (maximizar ? valor > melhor.valor : valor < melhor.valor) melhor = { valor, jogada };
+            if (maximizar) alfa = Math.max(alfa, valor);
+            else beta = Math.min(beta, valor);
+            if (alfa >= beta) break;
+        }
+        return melhor;
+    }
+}
+
+
+// ---------------- Jogo ----------------
+
+class Jogo {
+    constructor(primeiro, nivel) {
+        this.tab = new Tabuleiro();
+        this.vez = primeiro;
+        this.nivel = nivel;
+        this.ia = new IA(nivel);
+        this.selecionada = null;     // peça escolhida pelo jogador
+        this.visitadas = null;       // posições percorridas na captura em curso (null se não está a capturar)
+        this.podiamCapturar = [];    // peças que podiam capturar no início da jogada
+        this.soprar = [];            // peças do adversário que o jogador da vez pode soprar
+        this.semCapturas = 0;        // jogadas seguidas sem capturas
+        this.empateProposto = false; // o computador propôs empate
+        this.jaPropos = false;
+        this.fim = false;
+    }
+
+    // Passos possíveis da peça na posição p
+    passos(p) {
+        if (this.visitadas) return this.tab.capturas(p.l, p.c, this.visitadas);
+        return this.tab.capturas(p.l, p.c).concat(this.tab.movimentos(p.l, p.c));
+    }
+
+    // Clique do jogador na posição (l, c)
+    clicar(l, c) {
+        aviso('');
+        if (this.fim) return aviso('O jogo terminou. Carregue em «Iniciar jogo» para jogar outra vez.');
+        if (this.vez !== BRANCO) return aviso('Espere pela jogada do computador.');
+        const pos = { l, c };
+
+        // soprar uma peça do computador
+        if (contem(this.soprar, pos)) {
+            this.tab.casas[l][c] = null;
+            this.soprar = [];
+            aviso('Soprou uma peça do computador.');
+            this.verificarFim();
+            return this.atualizar();
         }
 
-        if (g.chain) {
-            if (samePos(g.chain, r, c)) {
-                const early = g.canContinueChain();
-                g.endChain();
-                if (early) this.log('Terminou a captura múltipla antes do fim: o computador pode soprar essa peça.');
-                return this.afterHumanMove();
+        // a meio de uma captura: continuar a saltar ou clicar na peça para terminar
+        if (this.visitadas) {
+            if (igual(pos, this.selecionada)) {
+                const podiaContinuar = this.passos(pos).length > 0;
+                return this.terminarJogada(podiaContinuar ? [pos] : [], true);
             }
-            const step = g.stepsFrom(g.chain.r, g.chain.c).find(m => m.toR === r && m.toC === c);
-            if (!step) {
-                return this.flash(g.canContinueChain()
-                    ? 'Captura múltipla: continue a saltar com a mesma peça, ou clique nela para terminar.'
-                    : 'Clique na peça que capturou para confirmar a jogada.');
-            }
-            g.play(step);
-            return this.afterHumanMove();
+            const passo = this.passos(this.selecionada).find(p => igual(p.para, pos));
+            if (passo) return this.fazerPasso(passo);
+            return aviso('Continue a capturar com a mesma peça, ou clique nela para terminar.');
         }
 
-        if (g.board.get(r, c) === HUMAN) {
-            if (g.selected && samePos(g.selected, r, c)) g.deselect();
-            else if (!g.select(r, c)) this.flash('Essa peça não tem jogadas possíveis.');
-            return this.refresh();
+        // escolher (ou largar) uma peça
+        if (this.tab.casas[l][c] === BRANCO) {
+            if (igual(pos, this.selecionada)) this.selecionada = null;
+            else if (this.passos(pos).length > 0) this.selecionada = pos;
+            else aviso('Essa peça não se pode mover.');
+            return this.atualizar();
         }
 
-        const step = g.selected && g.stepsFrom(g.selected.r, g.selected.c).find(m => m.toR === r && m.toC === c);
-        if (step) {
-            g.play(step);
-            return this.afterHumanMove();
-        }
-        if (g.board.get(r, c) === COMPUTER) this.flash('Essa peça é do computador.');
-        else this.flash(g.selected ? 'A peça selecionada não pode ir para essa posição.' : 'Escolha primeiro uma das suas peças.');
+        // escolher o destino
+        const passo = this.selecionada && this.passos(this.selecionada).find(p => igual(p.para, pos));
+        if (passo) this.fazerPasso(passo);
+        else aviso(this.selecionada ? 'Jogada inválida.' : 'Escolha primeiro uma das suas peças.');
     }
 
-    afterHumanMove() {
-        this.blown = null;
-        this.update();
+    // Um passo do jogador (movimento ou salto de uma captura)
+    fazerPasso(passo) {
+        if (!this.visitadas) {
+            // início da jogada: ao jogar perde o sopro e recusa o empate proposto
+            this.podiamCapturar = this.tab.podemCapturar(BRANCO);
+            this.soprar = [];
+            this.empateProposto = false;
+        }
+        this.tab.aplicar(passo);
+
+        if (!passo.capturada) {
+            // não capturou: as peças que podiam ter capturado podem ser sopradas
+            const sopro = this.podiamCapturar.map(p => igual(p, passo.de) ? passo.para : p);
+            return this.terminarJogada(sopro, false);
+        }
+        this.visitadas = (this.visitadas || [passo.de]).concat([passo.para]);
+        this.selecionada = passo.para;
+        if (this.tab.contar(PRETO) === 0) return this.terminarJogada([], true);
+        this.atualizar();
     }
 
-    // Propor empate ao computador, ou aceitar o empate que ele propôs
-    onDrawClick() {
-        const g = this.game;
-        if (!this.inProgress() || g.turn !== HUMAN || g.chain) return;
-        if (g.drawOffer === COMPUTER) {
-            g.acceptDraw(HUMAN);
-            this.log('Aceitou o empate proposto pelo computador.');
-        } else if (this.ai.acceptsDraw(g)) {
-            g.offerDraw(HUMAN);
-            g.acceptDraw(COMPUTER);
-            this.log('Propôs o empate e o computador aceitou.');
+    jogaComputador() {
+        if (this.fim) return;
+
+        // sopra sempre que pode
+        if (this.soprar.length > 0) {
+            const p = aleatorio(this.soprar);
+            this.tab.casas[p.l][p.c] = null;
+            this.soprar = [];
+            aviso('O computador soprou uma peça sua.');
+            this.verificarFim();
+            if (this.fim) return;
+        }
+
+        // propõe empate (só uma vez) se já não há capturas há muito tempo
+        if (this.semCapturas >= 20 && !this.jaPropos) {
+            this.empateProposto = true;
+            this.jaPropos = true;
+        }
+
+        const jogada = this.ia.escolher(this.tab);
+        const podiam = this.tab.podemCapturar(PRETO);
+        jogada.forEach(passo => this.tab.aplicar(passo));
+
+        const primeiro = jogada[0];
+        if (primeiro.capturada) {
+            aviso('O computador capturou ' + jogada.length + (jogada.length > 1 ? ' peças.' : ' peça.'));
+            this.terminarJogada([], true);
         } else {
-            this.drawRefusedPly = g.plies;
-            this.log('Propôs o empate, mas o computador recusou.');
-        }
-        this.update();
-    }
-
-    // ----- Jogadas do computador -----
-    computerTurn(g) {
-        this.aiTimer = null;
-        if (g !== this.game || g.isOver) return;
-
-        if (g.soproCandidates.length > 0) {
-            const p = this.ai.chooseSopro(g.board, g.soproCandidates);
-            g.blow(p.r, p.c);
-            this.blown = p;
-            this.log('Sopro: como não capturou tudo o que podia, o computador retirou uma das suas peças (assinalada a vermelho).');
-            if (g.isOver) return this.update();
-        }
-
-        if (this.ai.wantsDraw(g) && g.plies - g.drawOfferPly >= DRAW_OFFER_INTERVAL && g.offerDraw(COMPUTER)) {
-            this.log('O computador propôs o empate.');
-        }
-
-        const turn = this.ai.chooseTurn(g.board);
-        if (!turn) return this.update();  // não acontece: sem jogadas, o jogo já terminou
-        const n = capturesIn(turn);
-        if (n > 0) this.log(`O computador capturou ${n} peça${n > 1 ? 's' : ''}.`);
-        this.computerSteps(g, turn);
-    }
-
-    // Executa os passos da jogada do computador, um de cada vez, e termina a captura no fim
-    computerSteps(g, steps) {
-        g.play(steps[0]);
-        if (steps.length > 1 && g.chain && g.turn === COMPUTER) {
-            this.refresh();
-            this.aiTimer = setTimeout(() => {
-                this.aiTimer = null;
-                if (g === this.game && !g.isOver) this.computerSteps(g, steps.slice(1));
-            }, STEP_DELAY);
-            return;
-        }
-        g.endChain();
-        this.update();
-    }
-
-    // Depois de cada ação: regista o fim do jogo, atualiza a página e dá a vez ao computador
-    update() {
-        const g = this.game;
-        if (g && g.isOver && !this.recorded) {
-            this.recorded = true;
-            clearTimeout(this.aiTimer);
-            this.aiTimer = null;
-            const outcome = g.winner === null ? 'draw' : g.winner === HUMAN ? 'win' : 'loss';
-            this.ranking.add({ nick: this.nick || 'Anónimo', size: g.size, level: this.level, outcome });
-            this.log(this.endMessage());
-        }
-        this.refresh();
-        if (this.inProgress() && g.turn === COMPUTER && !this.aiTimer) {
-            this.aiTimer = setTimeout(() => this.computerTurn(g), AI_DELAY);
+            this.terminarJogada(podiam.map(p => igual(p, primeiro.de) ? primeiro.para : p), false);
         }
     }
 
-    // ----- Atualização da página -----
-    refresh() {
-        const g = this.game;
-        const board = g ? g.board : Board.initial(this.readConfig().size);
-        const playing = this.inProgress();
-        this.view.render(board, this.viewInfo());
-
-        const pieces = n => `${n} peça${n === 1 ? '' : 's'}`;
-        byId('count-white').textContent = pieces(board.count(WHITE));
-        byId('count-black').textContent = pieces(board.count(BLACK));
-        byId('card-white').classList.toggle('active', playing && g.turn === HUMAN);
-        byId('card-black').classList.toggle('active', playing && g.turn === COMPUTER);
-        byId('turn-text').textContent = !g ? 'Jogo por iniciar'
-            : g.isOver ? 'Fim do jogo'
-            : g.turn === HUMAN ? 'A sua vez' : 'Vez do computador';
-
-        const offered = playing && g.drawOffer === COMPUTER;
-        byId('btn-start').disabled = playing;
-        byId('btn-resign').disabled = !playing;
-        byId('btn-draw').textContent = offered ? 'Aceitar empate' : 'Propor empate';
-        byId('btn-draw').disabled = !(playing && g.turn === HUMAN && !g.chain && (offered || this.drawRefusedPly !== g.plies));
-        byId('cfg-fields').disabled = playing;
-        byId('msg-prompt').textContent = this.prompt();
+    // Passa a vez ao adversário, que pode soprar as peças em `sopro`
+    terminarJogada(sopro, capturou) {
+        this.semCapturas = capturou ? 0 : this.semCapturas + 1;
+        this.selecionada = null;
+        this.visitadas = null;
+        this.vez = outraCor(this.vez);
+        this.soprar = sopro;
+        this.verificarFim();
+        this.continuar();
     }
 
-    viewInfo() {
-        const g = this.game;
-        const info = { mode: 'idle', selected: null, lastMove: [], targets: [], playable: [], blowable: [], capturers: [], blown: this.blown };
-        if (!g) return info;
-        info.selected = g.selected;
-        info.lastMove = g.lastMove;
-        if (g.isOver) info.mode = 'over';
-        else if (g.turn !== HUMAN) info.mode = 'computer';
-        else {
-            info.mode = g.mode;
-            info.blowable = g.soproCandidates;
-            info.playable = g.chain ? [g.chain] : g.board.positionsOf(HUMAN).filter(p => g.stepsFrom(p.r, p.c).length > 0);
-            if (g.selected) info.targets = g.stepsFrom(g.selected.r, g.selected.c);
-            if (!g.chain) info.capturers = Rules.capturers(g.board, HUMAN);
-        }
-        return info;
+    // Atualiza a página e, se for a vez do computador, joga daqui a pouco
+    continuar() {
+        this.atualizar();
+        if (!this.fim && this.vez === PRETO) setTimeout(() => this.jogaComputador(), ESPERA);
     }
 
-    // Mensagem que indica o modo atual e o que o jogador deve fazer
-    prompt() {
-        const g = this.game;
-        if (!g) return 'Escolha a configuração e carregue em «Iniciar jogo».';
-        if (g.isOver) return this.endMessage();
-        if (g.turn === COMPUTER) return 'Vez do computador: a pensar…';
-        const offer = g.drawOffer === COMPUTER && !g.chain
-            ? 'O computador propôs o empate: carregue em «Aceitar empate», ou jogue para recusar. ' : '';
-        return offer + this.turnPrompt(g);
+    // Perde quem fica sem peças, ou sem jogadas quando é a sua vez
+    verificarFim() {
+        for (const cor of [BRANCO, PRETO])
+            if (this.tab.contar(cor) === 0) return this.terminar(outraCor(cor), NOMES[cor] + ' ficaram sem peças.');
+        if (this.soprar.length === 0 && this.tab.jogadas(this.vez).length === 0)
+            this.terminar(outraCor(this.vez), NOMES[this.vez] + ' ficaram sem jogadas.');
     }
 
-    turnPrompt(g) {
-        switch (g.mode) {
-            case 'sopro': return Rules.hasAnyMove(g.board, HUMAN)
-                ? 'O computador não capturou quando podia: pode soprar (retirar) uma das peças com contorno vermelho, ou ignorar e jogar.'
-                : 'Não tem jogadas possíveis: sopre uma das peças com contorno vermelho (se continuar sem jogadas, perde).';
-            case 'chain': return g.canContinueChain()
-                ? 'Captura múltipla: clique no próximo salto, ou na própria peça para terminar a jogada.'
-                : 'Captura feita: clique na peça para confirmar a jogada.';
-            case 'destination': return 'Escolha a posição de destino (verde: mover, vermelho: capturar).';
-            default: return Rules.capturers(g.board, HUMAN).length > 0
-                ? 'A sua vez: pode capturar (peças a pulsar). Se não capturar, o computador pode soprar uma peça.'
-                : 'A sua vez: escolha uma peça para mover.';
-        }
+    // Botão de empate: aceitar o empate do computador ou propor um
+    empate() {
+        if (this.empateProposto) return this.terminar(null, 'Aceitou o empate proposto pelo computador.');
+        if (this.semCapturas >= 20 || this.tab.contar(PRETO) < this.tab.contar(BRANCO))
+            return this.terminar(null, 'O computador aceitou o empate.');
+        aviso('O computador recusou o empate.');
     }
 
-    endMessage() {
-        const g = this.game;
-        const reasons = {
-            'captured-all': g.winner === HUMAN ? 'capturou todas as peças do computador' : 'o computador capturou todas as suas peças',
-            'no-moves': g.winner === HUMAN ? 'o computador ficou sem jogadas possíveis' : 'ficou sem jogadas possíveis',
-            'resign': 'desistiu do jogo',
-            'draw': 'acordo mútuo entre os jogadores',
-        };
-        const result = g.winner === null ? '🤝 Empate' : g.winner === HUMAN ? '🏆 Vitória' : 'Derrota';
-        return `${result}: ${reasons[g.endReason]}.`;
+    // vencedor é BRANCO, PRETO ou null (empate)
+    terminar(vencedor, motivo) {
+        this.fim = true;
+        if (vencedor === BRANCO) this.textoFim = 'Ganhou! ' + motivo;
+        else if (vencedor === PRETO) this.textoFim = 'Perdeu! ' + motivo;
+        else this.textoFim = 'Empate. ' + motivo;
+        registar(this.nivel, vencedor);
+        this.atualizar();
     }
 
-    log(text) {
-        const list = byId('msg-log');
-        const item = document.createElement('li');
-        item.textContent = text;
-        list.prepend(item);
-        while (list.children.length > 6) list.lastElementChild.remove();
+    atualizar() {
+        const destinos = this.selecionada ? this.passos(this.selecionada) : [];
+        desenhar(this.tab, this.selecionada, destinos, this.vez === BRANCO ? this.soprar : []);
+
+        $('btn-iniciar').disabled = !this.fim;
+        $('btn-desistir').disabled = this.fim;
+        $('btn-empate').disabled = this.fim || this.vez !== BRANCO || this.visitadas !== null;
+        $('btn-empate').textContent = this.empateProposto ? 'Aceitar empate' : 'Propor empate';
+        $('mensagem').textContent = this.mensagem();
     }
 
-    // Aviso temporário (jogadas inválidas)
-    flash(text) {
-        const alert = byId('msg-alert');
-        alert.textContent = text;
-        clearTimeout(this.flashTimer);
-        this.flashTimer = setTimeout(() => { alert.textContent = ''; }, 3000);
+    // Mensagem que diz ao jogador o que fazer a seguir
+    mensagem() {
+        if (this.fim) return this.textoFim;
+        if (this.vez === PRETO) return 'O computador está a pensar...';
+        if (this.visitadas) return 'Captura: clique no próximo salto, ou na própria peça para terminar a jogada.';
+        if (this.selecionada) return 'Escolha o destino (a verde).';
+
+        let texto = 'A sua vez: escolha uma peça.';
+        if (this.soprar.length > 0) texto = 'Pode soprar uma peça do computador (contorno vermelho) ou jogar normalmente.';
+        if (this.empateProposto) texto = 'O computador propôs empate: aceite, ou jogue para recusar. ' + texto;
+        return texto;
     }
 }
 
-// Inicia de forma robusta (só no navegador)
-if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => new App());
-    else new App();
+
+// ---------------- Interface ----------------
+
+let jogo = null;
+let utilizador = null;
+const resultados = {}; // classificações desta sessão, por jogador e nível
+
+// Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
+function criarTabuleiro() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 4 4');
+    svg.setAttribute('stroke', '#5c3a21');
+    svg.setAttribute('stroke-width', '0.03');
+
+    // cada linha é [x1, y1, x2, y2]
+    const linhas = [[0, 0, 4, 4], [0, 4, 4, 0], [0, 2, 2, 0], [2, 0, 4, 2], [4, 2, 2, 4], [2, 4, 0, 2]];
+    for (let i = 0; i < 5; i++) linhas.push([0, i, 4, i], [i, 0, i, 4]);
+    for (const [x1, y1, x2, y2] of linhas) {
+        const linha = document.createElementNS(svgNS, 'line');
+        linha.setAttribute('x1', x1);
+        linha.setAttribute('y1', y1);
+        linha.setAttribute('x2', x2);
+        linha.setAttribute('y2', y2);
+        svg.appendChild(linha);
+    }
+    $('tabuleiro').appendChild(svg);
+
+    const casas = [];
+    for (let l = 0; l < 5; l++) {
+        casas.push([]);
+        for (let c = 0; c < 5; c++) {
+            const casa = document.createElement('div');
+            casa.style.left = c * 25 + '%';
+            casa.style.top = l * 25 + '%';
+            casa.onclick = () => {
+                if (jogo) jogo.clicar(l, c);
+                else aviso('Carregue em «Iniciar jogo» para começar.');
+            };
+            $('tabuleiro').appendChild(casa);
+            casas[l].push(casa);
+        }
+    }
+    return casas;
 }
+
+const casasDiv = criarTabuleiro();
+
+function desenhar(tab, selecionada = null, destinos = [], soprar = []) {
+    for (let l = 0; l < 5; l++) {
+        for (let c = 0; c < 5; c++) {
+            const p = { l, c };
+            let classe = 'casa';
+            if (tab.casas[l][c] === BRANCO) classe += ' branca';
+            if (tab.casas[l][c] === PRETO) classe += ' preta';
+            if (igual(p, selecionada)) classe += ' selecionada';
+            if (destinos.some(d => igual(d.para, p))) classe += ' destino';
+            if (contem(soprar, p)) classe += ' soprar';
+            casasDiv[l][c].className = classe;
+        }
+    }
+}
+
+function aviso(texto) {
+    $('aviso').textContent = texto;
+}
+
+function registar(nivel, vencedor) {
+    const nome = utilizador || 'Anónimo';
+    const id = nome + '|' + nivel;
+    if (!resultados[id]) resultados[id] = { nome, nivel, vitorias: 0, derrotas: 0, empates: 0 };
+    if (vencedor === BRANCO) resultados[id].vitorias++;
+    else if (vencedor === PRETO) resultados[id].derrotas++;
+    else resultados[id].empates++;
+
+    // reconstrói a tabela, ordenada por número de vitórias
+    const tabela = $('tabela');
+    tabela.innerHTML = '';
+    const linhas = Object.values(resultados).sort((a, b) => b.vitorias - a.vitorias);
+    for (const r of linhas) {
+        const tr = tabela.insertRow();
+        for (const valor of [r.nome, NIVEIS[r.nivel], r.vitorias, r.derrotas, r.empates])
+            tr.insertCell().textContent = valor;
+    }
+}
+
+// Identificação (nesta entrega não há autenticação, só se guarda o nome)
+$('form-login').onsubmit = function (e) {
+    e.preventDefault();
+    utilizador = $('nick').value;
+    $('nome').textContent = utilizador;
+    $('form-login').classList.add('escondido');
+    $('sessao').classList.remove('escondido');
+};
+
+$('btn-sair').onclick = function () {
+    utilizador = null;
+    $('form-login').reset();
+    $('form-login').classList.remove('escondido');
+    $('sessao').classList.add('escondido');
+};
+
+// Comandos
+$('btn-iniciar').onclick = function () {
+    const primeiro = $('primeiro').value === 'computador' ? PRETO : BRANCO;
+    jogo = new Jogo(primeiro, $('nivel').value);
+    aviso('');
+    jogo.continuar();
+};
+$('btn-empate').onclick = () => jogo.empate();
+$('btn-desistir').onclick = () => jogo.terminar(PRETO, 'Desistiu do jogo.');
+$('btn-instrucoes').onclick = () => $('instrucoes').classList.remove('escondido');
+$('btn-classificacoes').onclick = () => $('classificacoes').classList.remove('escondido');
+for (const botao of document.querySelectorAll('.fechar'))
+    botao.onclick = () => botao.parentElement.classList.add('escondido');
+
+desenhar(new Tabuleiro());
