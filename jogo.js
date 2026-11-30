@@ -6,6 +6,7 @@ const PRETO = 'P';
 const NOMES = { B: 'As brancas', P: 'As pretas' };
 const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 const ESPERA = 800; // ms entre passos do computador
+const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/';
 
 function $(id) { return document.getElementById(id); }
 function outraCor(cor) { return cor === BRANCO ? PRETO : BRANCO; }
@@ -378,10 +379,20 @@ class Jogo {
 }
 
 
+// ---------------- Servidor ----------------
+
+// Pedido POST ao servidor. A resposta é um objeto JSON, que traz `error` se o pedido falhou
+function pedido(nome, dados) {
+    return fetch(SERVIDOR + nome, { method: 'POST', body: JSON.stringify(dados) })
+        .then(resposta => resposta.json());
+}
+
+
 // ---------------- Interface ----------------
 
 let jogo = null;
 let utilizador = null;
+let senha = null;
 const resultados = {}; // classificações desta sessão, por jogador e nível
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -464,17 +475,27 @@ function registar(nivel, vencedor) {
     }
 }
 
-// Identificação (nesta entrega não há autenticação, só se guarda o nome)
+// Identificação: o register serve para registar e também para verificar a senha
 $('form-login').onsubmit = function (e) {
     e.preventDefault();
-    utilizador = $('nick').value;
-    $('nome').textContent = utilizador;
-    $('form-login').classList.add('escondido');
-    $('sessao').classList.remove('escondido');
+    const nick = $('nick').value;
+    const password = $('senha').value;
+    pedido('register', { nick, password })
+        .then(dados => {
+            if (dados.error) return aviso(dados.error);
+            utilizador = nick;
+            senha = password;
+            $('nome').textContent = nick;
+            $('form-login').classList.add('escondido');
+            $('sessao').classList.remove('escondido');
+            aviso('');
+        })
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
 };
 
 $('btn-sair').onclick = function () {
     utilizador = null;
+    senha = null;
     $('form-login').reset();
     $('form-login').classList.remove('escondido');
     $('sessao').classList.add('escondido');

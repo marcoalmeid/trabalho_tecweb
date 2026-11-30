@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!--
+Fonte do PDF explicacao_2a_entrega.pdf (na raiz do projeto). Para gerar o PDF, a partir da raiz:
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --no-pdf-header-footer \
+    --print-to-pdf=explicacao_2a_entrega.pdf "file://$PWD/documentacao/explicacao_2a_entrega.html"
+Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
+-->
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Alquerque: 2.ª entrega, o que foi feito</title>
+<style>
+    @page { size: A4; margin: 14mm 15mm; }
+    body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #1f2328; margin: 0; }
+    h1 { font-size: 18pt; margin: 0; }
+    .subtitulo { color: #57606a; margin: 2px 0 8px; }
+    hr { border: 0; border-top: 2px solid #1f2328; margin: 0 0 10px; }
+    h2 { font-size: 12.5pt; margin: 16px 0 4px; border-bottom: 1px solid #d0d7de; padding-bottom: 2px; }
+    p { margin: 4px 0; }
+    ul { margin: 4px 0; padding-left: 18px; }
+    li { margin: 2px 0; }
+    code { font-family: Menlo, Consolas, monospace; font-size: 8.6pt; background: #eef1f4; padding: 0 3px; border-radius: 3px; }
+    pre { font-family: Menlo, Consolas, monospace; font-size: 8.2pt; line-height: 1.4; background: #161b22; color: #e6edf3; padding: 8px 10px; border-radius: 5px; margin: 6px 0; white-space: pre-wrap; break-inside: avoid; }
+    pre .s { color: #f0c674; }
+    .progresso { columns: 2; column-gap: 24px; list-style: none; padding: 0; font-size: 9pt; margin: 4px 0; }
+    .progresso li { margin: 1px 0; color: #8c959f; }
+    .progresso li.feito { color: #1a7f37; font-weight: bold; }
+    .teste { color: #57606a; font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<h1>Alquerque: 2.ª entrega, o que foi feito</h1>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. Última atualização: 30/11/2026.</p>
+<hr>
+
+<ul class="progresso">
+    <li class="feito">1. Login com register e mostrar o nick (feito)</li>
+    <li>2. Opção «contra outro jogador»</li>
+    <li>3. join com o grupo e mensagem de espera</li>
+    <li>4. EventSource para o update</li>
+    <li>5. Tabuleiro a partir do pieces e selected</li>
+    <li>6. Um notify por clique</li>
+    <li>7. Erros do servidor nas mensagens</li>
+    <li>8. Empate com draw</li>
+    <li>9. Desistir com leave e mostrar o vencedor</li>
+    <li>10. Timeout de 2 minutos</li>
+    <li>11. Classificações online com ranking</li>
+    <li>12. Classificações locais com localStorage</li>
+    <li>13. Animação com Canvas</li>
+    <li>14. HTML e CSS validados</li>
+    <li>15. ZIP aceite no Mooshak até 11/12</li>
+    <li>16. Marcar a apresentação</li>
+</ul>
+
+
+<h2>1. Login com <code>register</code> e mostrar o nick</h2>
+<p>O formulário de login envia o pedido <code>register</code>. Se a resposta não trouxer <code>error</code>, a página guarda o nick e a senha (os outros pedidos também os pedem), mostra «Olá, nick» e esconde o formulário. O botão Sair apaga os dois e volta a mostrar o formulário. Só mudou o <code>jogo.js</code>.</p>
+<pre>const SERVIDOR = <span class="s">'http://twserver.alunos.dcc.fc.up.pt/'</span>;
+
+function pedido(nome, dados) {
+    return fetch(SERVIDOR + nome, { method: <span class="s">'POST'</span>, body: JSON.stringify(dados) })
+        .then(resposta =&gt; resposta.json());
+}
+
+$(<span class="s">'form-login'</span>).onsubmit = function (e) {
+    e.preventDefault();
+    const nick = $(<span class="s">'nick'</span>).value;
+    const password = $(<span class="s">'senha'</span>).value;
+    pedido(<span class="s">'register'</span>, { nick, password })
+        .then(dados =&gt; {
+            if (dados.error) return aviso(dados.error);
+            utilizador = nick;
+            senha = password;
+            $(<span class="s">'nome'</span>).textContent = nick;
+            $(<span class="s">'form-login'</span>).classList.add(<span class="s">'escondido'</span>);
+            $(<span class="s">'sessao'</span>).classList.remove(<span class="s">'escondido'</span>);
+            aviso(<span class="s">''</span>);
+        })
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+};</pre>
+<ul>
+    <li><code>pedido</code> serve para todos os pedidos POST. O <code>fetch</code> devolve uma <i>Promise</i>, e o <code>.then</code> corre quando a resposta chega. <code>JSON.stringify</code> passa o objeto a texto e <code>resposta.json()</code> faz o contrário.</li>
+    <li>Sem <code>Content-Type</code>, o pedido é «simples» para o CORS e o navegador não faz um <code>OPTIONS</code> antes. O servidor responde com <code>Access-Control-Allow-Origin: *</code>.</li>
+    <li><code>e.preventDefault()</code> impede que o formulário recarregue a página. <code>{ nick, password }</code> é o mesmo que <code>{ nick: nick, password: password }</code>, com os nomes que o servidor espera.</li>
+    <li>Erros: com a senha errada, o servidor devolve 400 com <code>error</code> e a mensagem aparece na área de mensagens. Se o servidor estiver em baixo (devolve HTML) ou não houver rede, o <code>.catch</code> mostra «Não foi possível contactar o servidor.»</li>
+</ul>
+<p class="teste">Teste: simulação em Node com um servidor falso (registo, senha errada, sair, servidor em baixo) e um pedido inválido ao servidor real.</p>
+
+</body>
+</html>
