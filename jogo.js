@@ -532,6 +532,8 @@ function juntar() {
             fonte = new EventSource(SERVIDOR + 'update?nick=' + encodeURIComponent(utilizador)
                 + '&game=' + encodeURIComponent(idJogo));
             fonte.onmessage = evento => receberUpdate(JSON.parse(evento.data));
+            fonte.onerror = erroUpdate;
+            fonte.onopen = () => aviso('');
             $('btn-iniciar').disabled = true;
             $('mensagem').textContent = 'À espera de um adversário...';
             aviso('');
@@ -562,6 +564,17 @@ function terminarOnline(vencedor) {
     if (vencedor === null) $('mensagem').textContent = 'O jogo terminou sem vencedor.';
     else if (vencedor === utilizador) $('mensagem').textContent = 'Ganhou!';
     else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
+}
+
+// O EventSource não dá a mensagem de erro do update. Se o servidor o recusar (por exemplo
+// "Invalid game reference"), a ligação fecha de vez; se só cair, o navegador volta a ligar sozinho
+function erroUpdate() {
+    if (fonte.readyState === EventSource.CONNECTING) {
+        aviso('Perdeu-se a ligação ao servidor. A tentar de novo...');
+    } else {
+        terminarOnline(null);
+        aviso('O servidor recusou a ligação ao jogo.');
+    }
 }
 
 // Jogo online: cada clique numa casa é um notify, e é o servidor que aplica as regras.

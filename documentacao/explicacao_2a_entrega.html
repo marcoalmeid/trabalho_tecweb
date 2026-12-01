@@ -42,7 +42,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">4. EventSource para o update (feito)</li>
     <li class="feito">5. Tabuleiro a partir do pieces e selected (feito)</li>
     <li class="feito">6. Um notify por clique (feito)</li>
-    <li>7. Erros do servidor nas mensagens</li>
+    <li class="feito">7. Erros do servidor nas mensagens (feito)</li>
     <li>8. Empate com draw</li>
     <li>9. Desistir com leave e mostrar o vencedor</li>
     <li>10. Timeout de 2 minutos</li>
@@ -140,6 +140,7 @@ function juntar() {
 <pre>fonte = new EventSource(SERVIDOR + <span class="s">'update?nick='</span> + encodeURIComponent(utilizador)
     + <span class="s">'&amp;game='</span> + encodeURIComponent(idJogo));
 fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
+<span class="c">// ... onerror e onopen (ponto 7)</span>
 
 function receberUpdate(dados) {
     <span class="c">// ... guarda a cor e desenha o tabuleiro (ponto 5)</span>
@@ -217,6 +218,28 @@ function clicarOnline(l, c) {
     <li><code>pecas</code> só é preenchido no primeiro update, por isso <code>!pecas</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).</p>
+
+
+<h2>7. Mostrar os erros do servidor na área de mensagens</h2>
+<p>Os pedidos POST já mostravam os erros: o <code>register</code>, o <code>join</code> e o <code>notify</code> põem o <code>error</code> da resposta no <code>aviso</code>, que fica na área de mensagens, e o <code>.catch</code> trata o servidor em baixo. Faltava o <code>update</code>. O <code>EventSource</code> não deixa ler a resposta de erro, só chama o <code>onerror</code>, e é pelo <code>readyState</code> que se sabe o que aconteceu. Se o servidor recusou o pedido (400, «Invalid game reference»), a ligação fecha de vez e o jogo acaba. Se a ligação só caiu, o navegador volta a ligar sozinho e o aviso desaparece quando a ligação voltar.</p>
+<pre>fonte.onerror = erroUpdate;
+fonte.onopen = () =&gt; aviso(<span class="s">''</span>);
+
+function erroUpdate() {
+    if (fonte.readyState === EventSource.CONNECTING) {
+        aviso(<span class="s">'Perdeu-se a ligação ao servidor. A tentar de novo...'</span>);
+    } else {
+        terminarOnline(null);
+        aviso(<span class="s">'O servidor recusou a ligação ao jogo.'</span>);
+    }
+}</pre>
+<ul>
+    <li>O <code>readyState</code> pode ser <code>CONNECTING</code> (0), <code>OPEN</code> (1) ou <code>CLOSED</code> (2). Uma resposta que não seja 200 deixa-o em <code>CLOSED</code>, e o navegador não volta a tentar. Se a rede falhar, fica em <code>CONNECTING</code> e o navegador tenta outra vez passados uns segundos.</li>
+    <li>O <code>onopen</code> corre sempre que a ligação abre, tanto da primeira vez como depois de voltar a ligar. Por isso é ele que limpa o aviso de ligação perdida.</li>
+    <li>Com a ligação fechada o jogo não pode continuar, e por isso <code>terminarOnline(null)</code> faz a limpeza do fim do jogo: fecha a fonte, apaga o <code>idJogo</code> e volta a ativar o Iniciar.</li>
+    <li>As mensagens do servidor vêm em inglês e aparecem tal como chegam, a vermelho, por baixo da mensagem do jogo.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (erros do register, join, update e notify, e a ligação a cair e a voltar) e, no Chrome, um update inválido ao servidor real, que dá um só <code>onerror</code> com <code>readyState</code> 2.</p>
 
 </body>
 </html>
