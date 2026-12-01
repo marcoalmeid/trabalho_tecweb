@@ -123,6 +123,8 @@ button:disabled {
 
 .branca { background: #fbf7ef; box-shadow: 0 2px 4px #555; }
 .preta { background: #222; box-shadow: 0 2px 4px #555; }
+.azul { background: #2f6fde; box-shadow: 0 2px 4px #555; }
+.vermelha { background: #d33a2c; box-shadow: 0 2px 4px #555; }
 .selecionada { outline: 4px solid orange; }
 .destino { background: limegreen; transform: scale(0.5); }
 .soprar { outline: 3px dashed red; cursor: crosshair; }

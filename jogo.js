@@ -8,6 +8,7 @@ const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 const ESPERA = 800; // ms entre passos do computador
 const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/';
 const GRUPO = 15; // número do grupo na pauta, para só emparelhar com jogadores do grupo
+const CORES = { Blue: 'azuis', Red: 'vermelhas' }; // cores das peças nos jogos online
 
 function $(id) { return document.getElementById(id); }
 function outraCor(cor) { return cor === BRANCO ? PRETO : BRANCO; }
@@ -396,6 +397,8 @@ let utilizador = null;
 let senha = null;
 let idJogo = null; // identificador do jogo no servidor, devolvido pelo join
 let fonte = null;  // EventSource que recebe os updates do jogo
+let minhaCor = null; // 'Blue' ou 'Red', vem no players do primeiro update
+let pecas = null;    // último pieces recebido
 const resultados = {}; // classificações desta sessão, por jogador e nível
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -450,6 +453,20 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturave
             if (destinos.some(d => igual(d.para, p))) classe += ' destino';
             if (contem(soprar, p)) classe += ' soprar';
             if (contem(capturaveis, p)) classe += ' capturavel';
+            casasDiv[l][c].className = classe;
+        }
+    }
+}
+
+// Tabuleiro de um jogo online, como vem do servidor: pecas[l][c] é 'Blue', 'Red' ou null.
+// As casas do selected ({ row, column }) ficam destacadas
+function desenharOnline(pecas, selecionadas) {
+    for (let l = 0; l < 5; l++) {
+        for (let c = 0; c < 5; c++) {
+            let classe = 'casa';
+            if (pecas[l][c] === 'Blue') classe += ' azul';
+            if (pecas[l][c] === 'Red') classe += ' vermelha';
+            if (selecionadas.some(p => p.row === l && p.column === c)) classe += ' selecionada';
             casasDiv[l][c].className = classe;
         }
     }
@@ -523,8 +540,15 @@ function juntar() {
 
 // Cada update só traz algumas propriedades (pieces, turn, selected, winner, ...)
 function receberUpdate(dados) {
+    if (dados.players) minhaCor = dados.players[utilizador];
+    if (dados.pieces) pecas = dados.pieces;
+    // há updates só com a seleção, sem pieces: desenha-se o último tabuleiro recebido
+    if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);
     if ('winner' in dados) return terminarOnline(dados.winner);
-    if (dados.turn) $('mensagem').textContent = dados.turn === utilizador ? 'É a sua vez.' : 'Vez de ' + dados.turn + '.';
+    if (dados.turn) {
+        const vez = dados.turn === utilizador ? 'É a sua vez.' : 'Vez de ' + dados.turn + '.';
+        $('mensagem').textContent = vez + ' As suas peças são as ' + CORES[minhaCor] + '.';
+    }
 }
 
 // No fim de cada jogo é preciso fechar o EventSource. Sem vencedor (null) é empate ou saída na espera

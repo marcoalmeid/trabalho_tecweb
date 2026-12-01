@@ -40,7 +40,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">2. Opção «contra outro jogador» (feito)</li>
     <li class="feito">3. join com o grupo e mensagem de espera (feito)</li>
     <li class="feito">4. EventSource para o update (feito)</li>
-    <li>5. Tabuleiro a partir do pieces e selected</li>
+    <li class="feito">5. Tabuleiro a partir do pieces e selected (feito)</li>
     <li>6. Um notify por clique</li>
     <li>7. Erros do servidor nas mensagens</li>
     <li>8. Empate com draw</li>
@@ -142,8 +142,12 @@ function juntar() {
 fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
 
 function receberUpdate(dados) {
+    <span class="c">// ... guarda a cor e desenha o tabuleiro (ponto 5)</span>
     if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
-    if (dados.turn) $(<span class="s">'mensagem'</span>).textContent = dados.turn === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + dados.turn + <span class="s">'.'</span>;
+    if (dados.turn) {
+        const vez = dados.turn === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + dados.turn + <span class="s">'.'</span>;
+        $(<span class="s">'mensagem'</span>).textContent = vez + <span class="s">' As suas peças são as '</span> + CORES[minhaCor] + <span class="s">'.'</span>;
+    }
 }
 
 function terminarOnline(vencedor) {
@@ -162,6 +166,33 @@ function terminarOnline(vencedor) {
     <li>O primeiro update traz <code>pieces</code>, <code>initial</code>, <code>turn</code> e <code>players</code>, o que quer dizer que apareceu adversário. A mensagem de espera passa então a dizer de quem é a vez. A mensagem com o vencedor também já fica feita aqui. O tabuleiro desenhado a partir do <code>pieces</code> é o ponto 5.</li>
 </ul>
 <p class="teste">Teste: simulação em Node com um <code>EventSource</code> a sério e um servidor falso de Server-Sent Events (perder, sair na espera e ganhar, com o servidor a confirmar que a ligação fecha) e um update inválido ao servidor real (400, «Invalid game reference»).</p>
+
+
+<h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e destacar o <code>selected</code></h2>
+<p>Cada update com <code>pieces</code> ou <code>selected</code> volta a desenhar o tabuleiro com <code>desenharOnline</code>. O tabuleiro aparece como vem do servidor: a linha 4 (o lado do jogador inicial) fica em baixo, e as peças têm as cores do servidor, que são iguais nos dois ecrãs. Para isso há duas classes novas no CSS, <code>.azul</code> e <code>.vermelha</code>. As casas do <code>selected</code> ganham o contorno laranja da classe <code>.selecionada</code>, a mesma da peça escolhida contra o computador. A cor do jogador vem do <code>players</code> do primeiro update e aparece na mensagem («As suas peças são as azuis.»).</p>
+<pre>function desenharOnline(pecas, selecionadas) {
+    for (let l = 0; l &lt; 5; l++) {
+        for (let c = 0; c &lt; 5; c++) {
+            let classe = <span class="s">'casa'</span>;
+            if (pecas[l][c] === <span class="s">'Blue'</span>) classe += <span class="s">' azul'</span>;
+            if (pecas[l][c] === <span class="s">'Red'</span>) classe += <span class="s">' vermelha'</span>;
+            if (selecionadas.some(p =&gt; p.row === l &amp;&amp; p.column === c)) classe += <span class="s">' selecionada'</span>;
+            casasDiv[l][c].className = classe;
+        }
+    }
+}
+
+<span class="c">// no início do receberUpdate</span>
+if (dados.players) minhaCor = dados.players[utilizador];
+if (dados.pieces) pecas = dados.pieces;
+if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);</pre>
+<ul>
+    <li><code>casasDiv</code> são as 25 <code>div</code> do tabuleiro, criadas pela DOM desde a 1.ª entrega. Basta trocar a <code>className</code> de cada uma, e o CSS trata das cores e do contorno.</li>
+    <li><code>some</code> devolve <code>true</code> se pelo menos uma posição do <code>selected</code> for a casa (l, c). As posições do servidor usam <code>row</code> e <code>column</code>, e não <code>{ l, c }</code>.</li>
+    <li>Há updates só com a seleção, sem <code>pieces</code> (por exemplo, quando se escolhe a peça). Por isso o último <code>pieces</code> fica guardado em <code>pecas</code> e é esse que se desenha. Os updates sem nenhum dos dois (por exemplo, só com <code>acceptedDraw</code>) não mexem no tabuleiro. Se não vier <code>selected</code>, <code>dados.selected || []</code> dá uma lista vazia.</li>
+    <li>O tabuleiro não roda: quem não começa joga do lado de cima.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (posição inicial, update só com selected, jogada, update sem pieces, fim do jogo e um jogo com as vermelhas) e captura de ecrã da página com um update falso.</p>
 
 </body>
 </html>
