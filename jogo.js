@@ -7,6 +7,7 @@ const NOMES = { B: 'As brancas', P: 'As pretas' };
 const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 const ESPERA = 800; // ms entre passos do computador
 const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/';
+const GRUPO = 15; // número do grupo na pauta, para só emparelhar com jogadores do grupo
 
 function $(id) { return document.getElementById(id); }
 function outraCor(cor) { return cor === BRANCO ? PRETO : BRANCO; }
@@ -393,6 +394,7 @@ function pedido(nome, dados) {
 let jogo = null;
 let utilizador = null;
 let senha = null;
+let idJogo = null; // identificador do jogo no servidor, devolvido pelo join
 const resultados = {}; // classificações desta sessão, por jogador e nível
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -501,6 +503,19 @@ $('btn-sair').onclick = function () {
     $('sessao').classList.add('escondido');
 };
 
+// Jogo contra outro jogador: o join responde logo com o id do jogo, mesmo que ainda não haja adversário
+function juntar() {
+    pedido('join', { group: GRUPO, nick: utilizador, password: senha })
+        .then(dados => {
+            if (dados.error) return aviso(dados.error);
+            idJogo = dados.game;
+            $('btn-iniciar').disabled = true;
+            $('mensagem').textContent = 'À espera de um adversário...';
+            aviso('');
+        })
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
+}
+
 // Configuração: o primeiro a jogar e o nível só contam contra o computador
 $('adversario').onchange = function () {
     const online = $('adversario').value === 'jogador';
@@ -512,7 +527,7 @@ $('adversario').onchange = function () {
 $('btn-iniciar').onclick = function () {
     if ($('adversario').value === 'jogador') {
         if (!utilizador) return aviso('Entre com o seu nick e senha para jogar contra outro jogador.');
-        return aviso('O jogo contra outro jogador ainda não está disponível.');
+        return juntar();
     }
     const primeiro = $('primeiro').value === 'computador' ? PRETO : BRANCO;
     jogo = new Jogo(primeiro, $('nivel').value);

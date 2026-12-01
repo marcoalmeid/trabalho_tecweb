@@ -32,13 +32,13 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 2.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. Última atualização: 30/11/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. Última atualização: 01/12/2026.</p>
 <hr>
 
 <ul class="progresso">
     <li class="feito">1. Login com register e mostrar o nick (feito)</li>
     <li class="feito">2. Opção «contra outro jogador» (feito)</li>
-    <li>3. join com o grupo e mensagem de espera</li>
+    <li class="feito">3. join com o grupo e mensagem de espera (feito)</li>
     <li>4. EventSource para o update</li>
     <li>5. Tabuleiro a partir do pieces e selected</li>
     <li>6. Um notify por clique</li>
@@ -100,15 +100,38 @@ $(<span class="s">'form-login'</span>).onsubmit = function (e) {
 $(<span class="s">'btn-iniciar'</span>).onclick = function () {
     if ($(<span class="s">'adversario'</span>).value === <span class="s">'jogador'</span>) {
         if (!utilizador) return aviso(<span class="s">'Entre com o seu nick e senha para jogar contra outro jogador.'</span>);
-        return aviso(<span class="s">'O jogo contra outro jogador ainda não está disponível.'</span>);
+        return juntar(); <span class="c">// ponto 3</span>
     }
     <span class="c">// ... jogo contra o computador, como na 1.ª entrega</span></pre>
 <ul>
     <li><code>onchange</code> corre sempre que se muda a opção da lista, e <code>.value</code> dá o <code>value</code> da opção escolhida. Com <code>disabled = true</code>, o navegador mostra a lista a cinzento e não deixa mexer nela.</li>
-    <li><code>utilizador</code> é <code>null</code> enquanto ninguém entrar, por isso <code>!utilizador</code> é verdadeiro. O <code>return aviso(...)</code> mostra a mensagem e sai sem começar um jogo contra o computador.</li>
-    <li>A segunda mensagem é provisória. No ponto 3 é trocada pelo pedido <code>join</code>.</li>
+    <li><code>utilizador</code> é <code>null</code> enquanto ninguém entrar, por isso <code>!utilizador</code> é verdadeiro. O <code>return</code> sai da função sem começar um jogo contra o computador.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (trocar de adversário, iniciar sem e com login, voltar ao computador e jogar).</p>
+
+
+<h2>3. <code>join</code> com o número do grupo e mensagem de espera</h2>
+<p>Com «Outro jogador» escolhido e depois de entrar, o Iniciar chama <code>juntar</code>, que faz o pedido <code>join</code> com o grupo, o nick e a senha. O servidor emparelha-nos com quem estiver à espera, ou deixa-nos à espera, e responde logo com o identificador do jogo (<code>game</code>). A página guarda-o em <code>idJogo</code>, porque o <code>update</code>, o <code>notify</code>, o <code>draw</code> e o <code>leave</code> também o pedem. Depois mostra «À espera de um adversário...» e desativa o Iniciar.</p>
+<pre>const GRUPO = 15; <span class="c">// número do grupo na pauta, para só emparelhar com jogadores do grupo</span>
+
+function juntar() {
+    pedido(<span class="s">'join'</span>, { group: GRUPO, nick: utilizador, password: senha })
+        .then(dados =&gt; {
+            if (dados.error) return aviso(dados.error);
+            idJogo = dados.game;
+            $(<span class="s">'btn-iniciar'</span>).disabled = true;
+            $(<span class="s">'mensagem'</span>).textContent = <span class="s">'À espera de um adversário...'</span>;
+            aviso(<span class="s">''</span>);
+        })
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+}</pre>
+<ul>
+    <li>Usa a mesma função <code>pedido</code> do ponto 1. Desta vez as variáveis não têm o nome das propriedades, por isso escreve-se <code>nick: utilizador</code> em vez da forma curta.</li>
+    <li>A resposta ao <code>join</code> não diz se já há adversário. Isso só se sabe quando chegar o primeiro <code>update</code> (ponto 4), por isso a mensagem de espera aparece sempre.</li>
+    <li>O Iniciar fica desativado para não se fazer outro <code>join</code> durante a espera.</li>
+    <li>Erros: se o nick e a senha não corresponderem, o servidor responde 401 com <code>error</code>, e a mensagem aparece na área de mensagens.</li>
+</ul>
+<p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real.</p>
 
 </body>
 </html>
