@@ -45,7 +45,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">7. Erros do servidor nas mensagens (feito)</li>
     <li class="feito">8. Empate com draw (feito)</li>
     <li class="feito">9. Desistir com leave e mostrar o vencedor (feito)</li>
-    <li>10. Timeout de 2 minutos</li>
+    <li class="feito">10. Timeout de 2 minutos (feito)</li>
     <li>11. Classificações online com ranking</li>
     <li>12. Classificações locais com localStorage</li>
     <li>13. Animação com Canvas</li>
@@ -147,7 +147,8 @@ function receberUpdate(dados) {
     <span class="c">// ... guarda a cor e desenha o tabuleiro (ponto 5)</span>
     if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
     if (dados.turn) vez = dados.turn;
-    let texto = vez === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;
+    let texto = vez === utilizador ? <span class="s">'É a sua vez (tem 2 minutos para jogar).'</span>
+                                   : <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;
     texto += <span class="s">' As suas peças são as '</span> + CORES[minhaCor] + <span class="s">'.'</span>;
     <span class="c">// ... proposta de empate (ponto 8)</span>
     $(<span class="s">'mensagem'</span>).textContent = texto;
@@ -294,6 +295,19 @@ $(<span class="s">'btn-sair'</span>).onclick = function () {
     <li>Contra o computador, o Desistir continua a terminar o <code>Jogo</code> local, como na 1.ª entrega.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (desistir na espera e a meio do jogo, o adversário a desistir, erro do leave, sair da sessão com e sem jogo e desistir contra o computador).</p>
+
+
+<h2>10. Contar com o timeout de 2 minutos</h2>
+<p>Quem tem a vez e não joga em 2 minutos perde: o servidor faz um <code>leave</code> automático e manda aos dois o update com o <code>winner</code>, por exemplo <code>{"winner": "zp"}</code>. A página não precisa de contar o tempo, porque esse update já é tratado pelo <code>terminarOnline</code> (pontos 4 e 9), que fecha o <code>EventSource</code> e mostra o vencedor. O que faltava era avisar o jogador: a mensagem da sua vez passa a dizer que tem 2 minutos, e as instruções explicam o que acontece quando o tempo acaba.</p>
+<pre><span class="c">// no receberUpdate</span>
+<span class="c">// quem tem a vez e não joga em 2 minutos perde: o servidor faz um leave automático e manda o winner</span>
+let texto = vez === utilizador ? <span class="s">'É a sua vez (tem 2 minutos para jogar).'</span> : <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;</pre>
+<ul>
+    <li>O operador <code>? :</code> escolhe o texto conforme a vez seja nossa ou do adversário. O aviso só aparece a quem tem de jogar.</li>
+    <li>Não há contagem decrescente na página. O enunciado não diz se o servidor recomeça os 2 minutos a cada clique ou só quando muda a vez, e por isso uma contagem feita no cliente podia não bater certo com a do servidor.</li>
+    <li>O update do tempo esgotado é igual ao de uma desistência, e a página não sabe distinguir os dois. Mostra só o vencedor: «Perdeu! Ganhou zp.» ou «Ganhou!».</li>
+</ul>
+<p class="teste">Teste: simulação em Node com o exemplo do enunciado (tem a vez, não joga e chega <code>{"winner": "rui"}</code>): aviso dos 2 minutos só na sua vez, fim do jogo e <code>EventSource</code> fechado.</p>
 
 </body>
 </html>

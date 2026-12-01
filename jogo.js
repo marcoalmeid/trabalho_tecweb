@@ -555,7 +555,8 @@ function receberUpdate(dados) {
     if (dados.turn) vez = dados.turn;
     if (dados.acceptedDraw) propostas = dados.acceptedDraw;
 
-    let texto = vez === utilizador ? 'É a sua vez.' : 'Vez de ' + vez + '.';
+    // quem tem a vez e não joga em 2 minutos perde: o servidor faz um leave automático e manda o winner
+    let texto = vez === utilizador ? 'É a sua vez (tem 2 minutos para jogar).' : 'Vez de ' + vez + '.';
     texto += ' As suas peças são as ' + CORES[minhaCor] + '.';
     // com os dois nicks no acceptedDraw o jogo acaba logo, por isso aqui há no máximo um
     const adversarioPropos = propostas.length > 0 && !propostas.includes(utilizador);
