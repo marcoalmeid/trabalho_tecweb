@@ -395,6 +395,7 @@ let jogo = null;
 let utilizador = null;
 let senha = null;
 let idJogo = null; // identificador do jogo no servidor, devolvido pelo join
+let fonte = null;  // EventSource que recebe os updates do jogo
 const resultados = {}; // classificações desta sessão, por jogador e nível
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -509,11 +510,32 @@ function juntar() {
         .then(dados => {
             if (dados.error) return aviso(dados.error);
             idJogo = dados.game;
+            // o servidor envia um update por Server-Sent Events sempre que o jogo muda
+            fonte = new EventSource(SERVIDOR + 'update?nick=' + encodeURIComponent(utilizador)
+                + '&game=' + encodeURIComponent(idJogo));
+            fonte.onmessage = evento => receberUpdate(JSON.parse(evento.data));
             $('btn-iniciar').disabled = true;
             $('mensagem').textContent = 'À espera de um adversário...';
             aviso('');
         })
         .catch(() => aviso('Não foi possível contactar o servidor.'));
+}
+
+// Cada update só traz algumas propriedades (pieces, turn, selected, winner, ...)
+function receberUpdate(dados) {
+    if ('winner' in dados) return terminarOnline(dados.winner);
+    if (dados.turn) $('mensagem').textContent = dados.turn === utilizador ? 'É a sua vez.' : 'Vez de ' + dados.turn + '.';
+}
+
+// No fim de cada jogo é preciso fechar o EventSource. Sem vencedor (null) é empate ou saída na espera
+function terminarOnline(vencedor) {
+    fonte.close();
+    fonte = null;
+    idJogo = null;
+    $('btn-iniciar').disabled = false;
+    if (vencedor === null) $('mensagem').textContent = 'O jogo terminou sem vencedor.';
+    else if (vencedor === utilizador) $('mensagem').textContent = 'Ganhou!';
+    else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
 }
 
 // Configuração: o primeiro a jogar e o nível só contam contra o computador

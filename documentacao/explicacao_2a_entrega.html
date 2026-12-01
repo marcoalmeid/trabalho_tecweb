@@ -39,7 +39,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">1. Login com register e mostrar o nick (feito)</li>
     <li class="feito">2. Opção «contra outro jogador» (feito)</li>
     <li class="feito">3. join com o grupo e mensagem de espera (feito)</li>
-    <li>4. EventSource para o update</li>
+    <li class="feito">4. EventSource para o update (feito)</li>
     <li>5. Tabuleiro a partir do pieces e selected</li>
     <li>6. Um notify por clique</li>
     <li>7. Erros do servidor nas mensagens</li>
@@ -119,6 +119,7 @@ function juntar() {
         .then(dados =&gt; {
             if (dados.error) return aviso(dados.error);
             idJogo = dados.game;
+            <span class="c">// ... abre o EventSource (ponto 4)</span>
             $(<span class="s">'btn-iniciar'</span>).disabled = true;
             $(<span class="s">'mensagem'</span>).textContent = <span class="s">'À espera de um adversário...'</span>;
             aviso(<span class="s">''</span>);
@@ -132,6 +133,35 @@ function juntar() {
     <li>Erros: se o nick e a senha não corresponderem, o servidor responde 401 com <code>error</code>, e a mensagem aparece na área de mensagens.</li>
 </ul>
 <p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real.</p>
+
+
+<h2>4. <code>EventSource</code> para o <code>update</code>, fechado no fim de cada jogo</h2>
+<p>Logo a seguir ao <code>join</code>, o <code>juntar</code> abre um <code>EventSource</code> para o pedido <code>update</code>, que é o único GET, com o nick e o game no URL. O servidor envia um evento sempre que o jogo muda, e cada evento passa por <code>receberUpdate</code>, que por agora só mostra de quem é a vez. Quando chega o <code>winner</code>, <code>terminarOnline</code> fecha o <code>EventSource</code> (o enunciado obriga a fechá-lo no fim de cada jogo), volta a ativar o Iniciar e mostra o resultado.</p>
+<pre>fonte = new EventSource(SERVIDOR + <span class="s">'update?nick='</span> + encodeURIComponent(utilizador)
+    + <span class="s">'&amp;game='</span> + encodeURIComponent(idJogo));
+fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
+
+function receberUpdate(dados) {
+    if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
+    if (dados.turn) $(<span class="s">'mensagem'</span>).textContent = dados.turn === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + dados.turn + <span class="s">'.'</span>;
+}
+
+function terminarOnline(vencedor) {
+    fonte.close();
+    fonte = null;
+    idJogo = null;
+    $(<span class="s">'btn-iniciar'</span>).disabled = false;
+    if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
+    else if (vencedor === utilizador) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Ganhou!'</span>;
+    else $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Perdeu! Ganhou '</span> + vencedor + <span class="s">'.'</span>;
+}</pre>
+<ul>
+    <li>O <code>EventSource</code> mantém uma ligação aberta ao servidor (Server-Sent Events). A cada evento corre o <code>onmessage</code>, e o JSON vem como texto em <code>evento.data</code>, por isso passa pelo <code>JSON.parse</code>.</li>
+    <li>Os parâmetros do GET vão no URL, e por isso o <code>encodeURIComponent</code> codifica o nick e o game (por exemplo, um espaço passa a <code>%20</code>).</li>
+    <li>Escreve-se <code>'winner' in dados</code> e não <code>if (dados.winner)</code>, porque o <code>winner</code> pode ser <code>null</code> (empate ou saída na espera) e <code>null</code> conta como falso.</li>
+    <li>O primeiro update traz <code>pieces</code>, <code>initial</code>, <code>turn</code> e <code>players</code>, o que quer dizer que apareceu adversário. A mensagem de espera passa então a dizer de quem é a vez. A mensagem com o vencedor também já fica feita aqui. O tabuleiro desenhado a partir do <code>pieces</code> é o ponto 5.</li>
+</ul>
+<p class="teste">Teste: simulação em Node com um <code>EventSource</code> a sério e um servidor falso de Server-Sent Events (perder, sair na espera e ganhar, com o servidor a confirmar que a ligação fecha) e um update inválido ao servidor real (400, «Invalid game reference»).</p>
 
 </body>
 </html>
