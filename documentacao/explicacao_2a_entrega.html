@@ -41,7 +41,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">3. join com o grupo e mensagem de espera (feito)</li>
     <li class="feito">4. EventSource para o update (feito)</li>
     <li class="feito">5. Tabuleiro a partir do pieces e selected (feito)</li>
-    <li>6. Um notify por clique</li>
+    <li class="feito">6. Um notify por clique (feito)</li>
     <li>7. Erros do servidor nas mensagens</li>
     <li>8. Empate com draw</li>
     <li>9. Desistir com leave e mostrar o vencedor</li>
@@ -154,6 +154,7 @@ function terminarOnline(vencedor) {
     fonte.close();
     fonte = null;
     idJogo = null;
+    pecas = null; <span class="c">// ponto 6</span>
     $(<span class="s">'btn-iniciar'</span>).disabled = false;
     if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
     else if (vencedor === utilizador) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Ganhou!'</span>;
@@ -193,6 +194,29 @@ if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);
     <li>O tabuleiro não roda: quem não começa joga do lado de cima.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (posição inicial, update só com selected, jogada, update sem pieces, fim do jogo e um jogo com as vermelhas) e captura de ecrã da página com um update falso.</p>
+
+
+<h2>6. Um <code>notify</code> por clique, incluindo soprar e repetir a última casa</h2>
+<p>Durante um jogo online (com <code>idJogo</code> preenchido), um clique numa casa chama <code>clicarOnline</code> em vez do <code>Jogo</code> da 1.ª entrega. Cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. As instruções têm uma linha nova a explicar isto.</p>
+<pre>casa.onclick = () =&gt; {
+    if (idJogo) clicarOnline(l, c);
+    else if (jogo) jogo.clicar(l, c);
+    else aviso(<span class="s">'Carregue em «Iniciar jogo» para começar.'</span>);
+};
+
+function clicarOnline(l, c) {
+    if (!pecas) return aviso(<span class="s">'Espere que apareça um adversário.'</span>);
+    pedido(<span class="s">'notify'</span>, { nick: utilizador, password: senha, game: idJogo,
+                       position: { row: l, column: c } })
+        .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+}</pre>
+<ul>
+    <li>O <code>onclick</code> de cada casa é criado dentro do ciclo que gera o tabuleiro. Como <code>l</code> e <code>c</code> são <code>let</code>, cada volta do ciclo tem variáveis novas, e por isso cada função se lembra da posição da sua casa (é uma <i>closure</i>).</li>
+    <li>A posição vai no formato do servidor, <code>{ row, column }</code>. A resposta é <code>{}</code> ou <code>{ error }</code>, e <code>aviso(dados.error || '')</code> mostra o erro (por exemplo «not your turn to play») ou limpa o aviso.</li>
+    <li><code>pecas</code> só é preenchido no primeiro update, por isso <code>!pecas</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).</p>
 
 </body>
 </html>

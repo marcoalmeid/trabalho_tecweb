@@ -430,7 +430,8 @@ function criarTabuleiro() {
             casa.style.left = c * 25 + '%';
             casa.style.top = l * 25 + '%';
             casa.onclick = () => {
-                if (jogo) jogo.clicar(l, c);
+                if (idJogo) clicarOnline(l, c);
+                else if (jogo) jogo.clicar(l, c);
                 else aviso('Carregue em «Iniciar jogo» para começar.');
             };
             $('tabuleiro').appendChild(casa);
@@ -556,10 +557,20 @@ function terminarOnline(vencedor) {
     fonte.close();
     fonte = null;
     idJogo = null;
+    pecas = null;
     $('btn-iniciar').disabled = false;
     if (vencedor === null) $('mensagem').textContent = 'O jogo terminou sem vencedor.';
     else if (vencedor === utilizador) $('mensagem').textContent = 'Ganhou!';
     else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
+}
+
+// Jogo online: cada clique numa casa é um notify, e é o servidor que aplica as regras.
+// Uma jogada é: peça a soprar (opcional), peça a mover, destino, outros saltos e a última casa outra vez
+function clicarOnline(l, c) {
+    if (!pecas) return aviso('Espere que apareça um adversário.');
+    pedido('notify', { nick: utilizador, password: senha, game: idJogo, position: { row: l, column: c } })
+        .then(dados => aviso(dados.error || ''))
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
 // Configuração: o primeiro a jogar e o nível só contam contra o computador
