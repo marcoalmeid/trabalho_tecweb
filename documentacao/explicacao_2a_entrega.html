@@ -46,7 +46,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">8. Empate com draw (feito)</li>
     <li class="feito">9. Desistir com leave e mostrar o vencedor (feito)</li>
     <li class="feito">10. Timeout de 2 minutos (feito)</li>
-    <li>11. Classificações online com ranking</li>
+    <li class="feito">11. Classificações online com ranking (feito)</li>
     <li>12. Classificações locais com localStorage</li>
     <li>13. Animação com Canvas</li>
     <li>14. HTML e CSS validados</li>
@@ -308,6 +308,35 @@ let texto = vez === utilizador ? <span class="s">'É a sua vez (tem 2 minutos pa
     <li>O update do tempo esgotado é igual ao de uma desistência, e a página não sabe distinguir os dois. Mostra só o vencedor: «Perdeu! Ganhou zp.» ou «Ganhou!».</li>
 </ul>
 <p class="teste">Teste: simulação em Node com o exemplo do enunciado (tem a vez, não joga e chega <code>{"winner": "rui"}</code>): aviso dos 2 minutos só na sua vez, fim do jogo e <code>EventSource</code> fechado.</p>
+
+
+<h2>11. Classificações online com <code>ranking</code></h2>
+<p>O painel das classificações passa a ter duas tabelas: «Contra outros jogadores», com a classificação do servidor, e «Contra o computador», a da 1.ª entrega (o id passou de <code>tabela</code> para <code>tabela-computador</code>). Sempre que se abre o painel, <code>mostrarRanking</code> faz o pedido <code>ranking</code> com o número do grupo e preenche a tabela com os 10 jogadores com mais vitórias, que já vêm ordenados pelo servidor. Este pedido não precisa de login. No CSS há uma regra nova para o <code>h3</code>, que saía maior do que o título do painel.</p>
+<pre>function mostrarRanking() {
+    pedido(<span class="s">'ranking'</span>, { group: GRUPO })
+        .then(dados =&gt; {
+            if (dados.error) return aviso(dados.error);
+            const tabela = $(<span class="s">'tabela-online'</span>);
+            tabela.innerHTML = <span class="s">''</span>;
+            for (const r of dados.ranking) {
+                const tr = tabela.insertRow();
+                for (const valor of [r.nick, r.victories, r.games])
+                    tr.insertCell().textContent = valor;
+            }
+        })
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+}
+
+$(<span class="s">'btn-classificacoes'</span>).onclick = function () {
+    mostrarRanking();
+    $(<span class="s">'classificacoes'</span>).classList.remove(<span class="s">'escondido'</span>);
+};</pre>
+<ul>
+    <li><code>insertRow</code> e <code>insertCell</code> são métodos da DOM para tabelas: criam um <code>tr</code> e um <code>td</code> e devolvem-nos. É a mesma forma da tabela da 1.ª entrega.</li>
+    <li><code>tabela.innerHTML = ''</code> apaga as linhas antigas, para não ficarem repetidas quando se abre o painel outra vez. Os valores entram com <code>textContent</code>, por isso um nick com HTML aparece como texto e não é interpretado.</li>
+    <li>O painel abre logo e a tabela é preenchida quando chega a resposta. Cada linha do <code>ranking</code> tem <code>nick</code>, <code>victories</code> e <code>games</code>.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (pedido com o grupo, linhas, abrir outra vez, ranking vazio, erro e servidor em baixo) e captura de ecrã com o servidor real: o grupo 15 ainda está vazio, e com o grupo 99 dos exemplos aparecem os jogadores zp e other.</p>
 
 </body>
 </html>

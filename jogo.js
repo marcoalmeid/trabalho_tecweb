@@ -488,7 +488,7 @@ function registar(nivel, vencedor) {
     else resultados[id].empates++;
 
     // reconstrói a tabela, ordenada por número de vitórias
-    const tabela = $('tabela');
+    const tabela = $('tabela-computador');
     tabela.innerHTML = '';
     const linhas = Object.values(resultados).sort((a, b) => b.vitorias - a.vitorias);
     for (const r of linhas) {
@@ -496,6 +496,22 @@ function registar(nivel, vencedor) {
         for (const valor of [r.nome, NIVEIS[r.nivel], r.vitorias, r.derrotas, r.empates])
             tr.insertCell().textContent = valor;
     }
+}
+
+// Classificação online: os 10 jogadores do grupo com mais vitórias, já ordenados pelo servidor
+function mostrarRanking() {
+    pedido('ranking', { group: GRUPO })
+        .then(dados => {
+            if (dados.error) return aviso(dados.error);
+            const tabela = $('tabela-online');
+            tabela.innerHTML = '';
+            for (const r of dados.ranking) {
+                const tr = tabela.insertRow();
+                for (const valor of [r.nick, r.victories, r.games])
+                    tr.insertCell().textContent = valor;
+            }
+        })
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
 // Identificação: o register serve para registar e também para verificar a senha
@@ -644,7 +660,11 @@ $('btn-desistir').onclick = function () {
     else jogo.terminar(PRETO, 'Desistiu do jogo.');
 };
 $('btn-instrucoes').onclick = () => $('instrucoes').classList.remove('escondido');
-$('btn-classificacoes').onclick = () => $('classificacoes').classList.remove('escondido');
+// a classificação online pede-se sempre que se abre o painel, para estar atualizada
+$('btn-classificacoes').onclick = function () {
+    mostrarRanking();
+    $('classificacoes').classList.remove('escondido');
+};
 for (const botao of document.querySelectorAll('.fechar'))
     botao.onclick = () => botao.parentElement.classList.add('escondido');
 
