@@ -517,6 +517,7 @@ $('form-login').onsubmit = function (e) {
 };
 
 $('btn-sair').onclick = function () {
+    if (idJogo) desistirOnline(); // sair a meio de um jogo online é desistir
     utilizador = null;
     senha = null;
     $('form-login').reset();
@@ -537,6 +538,7 @@ function juntar() {
             fonte.onerror = erroUpdate;
             fonte.onopen = () => aviso('');
             $('btn-iniciar').disabled = true;
+            $('btn-desistir').disabled = false;
             $('mensagem').textContent = 'À espera de um adversário...';
             aviso('');
         })
@@ -574,6 +576,7 @@ function terminarOnline(vencedor) {
     $('btn-iniciar').disabled = false;
     $('btn-empate').disabled = true;
     $('btn-empate').textContent = 'Propor empate';
+    $('btn-desistir').disabled = true;
     if (vencedor === null) $('mensagem').textContent = 'O jogo terminou sem vencedor.';
     else if (vencedor === utilizador) $('mensagem').textContent = 'Ganhou!';
     else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
@@ -606,6 +609,13 @@ function empateOnline() {
         .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
+// leave: na espera só a cancela, com o jogo a decorrer dá a vitória ao adversário. O vencedor chega pelo update
+function desistirOnline() {
+    pedido('leave', { nick: utilizador, password: senha, game: idJogo })
+        .then(dados => aviso(dados.error || ''))
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
+}
+
 // Configuração: o primeiro a jogar e o nível só contam contra o computador
 $('adversario').onchange = function () {
     const online = $('adversario').value === 'jogador';
@@ -628,7 +638,10 @@ $('btn-empate').onclick = function () {
     if (idJogo) empateOnline();
     else jogo.empate();
 };
-$('btn-desistir').onclick = () => jogo.terminar(PRETO, 'Desistiu do jogo.');
+$('btn-desistir').onclick = function () {
+    if (idJogo) desistirOnline();
+    else jogo.terminar(PRETO, 'Desistiu do jogo.');
+};
 $('btn-instrucoes').onclick = () => $('instrucoes').classList.remove('escondido');
 $('btn-classificacoes').onclick = () => $('classificacoes').classList.remove('escondido');
 for (const botao of document.querySelectorAll('.fechar'))

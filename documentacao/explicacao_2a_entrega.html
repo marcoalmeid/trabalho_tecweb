@@ -44,7 +44,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">6. Um notify por clique (feito)</li>
     <li class="feito">7. Erros do servidor nas mensagens (feito)</li>
     <li class="feito">8. Empate com draw (feito)</li>
-    <li>9. Desistir com leave e mostrar o vencedor</li>
+    <li class="feito">9. Desistir com leave e mostrar o vencedor (feito)</li>
     <li>10. Timeout de 2 minutos</li>
     <li>11. Classificações online com ranking</li>
     <li>12. Classificações locais com localStorage</li>
@@ -121,6 +121,7 @@ function juntar() {
             idJogo = dados.game;
             <span class="c">// ... abre o EventSource (ponto 4)</span>
             $(<span class="s">'btn-iniciar'</span>).disabled = true;
+            $(<span class="s">'btn-desistir'</span>).disabled = false; <span class="c">// ponto 9</span>
             $(<span class="s">'mensagem'</span>).textContent = <span class="s">'À espera de um adversário...'</span>;
             aviso(<span class="s">''</span>);
         })
@@ -157,7 +158,7 @@ function terminarOnline(vencedor) {
     fonte = null;
     idJogo = null;
     pecas = null; <span class="c">// ponto 6</span>
-    <span class="c">// ... esquece as propostas e desativa o empate (ponto 8)</span>
+    <span class="c">// ... esquece as propostas e desativa o empate e o Desistir (pontos 8 e 9)</span>
     $(<span class="s">'btn-iniciar'</span>).disabled = false;
     if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
     else if (vencedor === utilizador) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Ganhou!'</span>;
@@ -267,6 +268,32 @@ $(<span class="s">'btn-empate'</span>).textContent = adversarioPropos ? <span cl
     <li>O enunciado não diz se a proposta se perde quando alguém joga. Se vier um <code>acceptedDraw</code> vazio, o aviso desaparece.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (propor fora da vez, proposta do adversário, empate por acordo, erro do draw e empate contra o computador).</p>
+
+
+<h2>9. Desistir com <code>leave</code> e mostrar o vencedor</h2>
+<p>Num jogo online, o botão Desistir faz o pedido <code>leave</code>. Fica ativo logo a seguir ao <code>join</code>, porque também serve para sair da espera. Na espera, o <code>leave</code> não tem consequências e o update traz <code>winner: null</code>. Com o jogo a decorrer, o adversário ganha e o update traz o nick dele. O vencedor aparece com o <code>terminarOnline</code> do ponto 4 («Ganhou!» ou «Perdeu! Ganhou rui.»), que agora também desativa o Desistir. Sair da sessão a meio de um jogo online também conta como desistir.</p>
+<pre>function desistirOnline() {
+    pedido(<span class="s">'leave'</span>, { nick: utilizador, password: senha, game: idJogo })
+        .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+}
+
+$(<span class="s">'btn-desistir'</span>).onclick = function () {
+    if (idJogo) desistirOnline();
+    else jogo.terminar(PRETO, <span class="s">'Desistiu do jogo.'</span>);
+};
+
+$(<span class="s">'btn-sair'</span>).onclick = function () {
+    if (idJogo) desistirOnline(); <span class="c">// sair a meio de um jogo online é desistir</span>
+    utilizador = null;
+    <span class="c">// ... o resto do ponto 1</span>
+};</pre>
+<ul>
+    <li>O <code>leave</code> responde logo com <code>{}</code>, e a página espera pelo update com o <code>winner</code>, que chega aos dois jogadores. Assim o fim do jogo fica num só sítio, seja vitória, desistência ou empate.</li>
+    <li>No Sair, o objeto do pedido é criado antes de <code>utilizador</code> e <code>senha</code> passarem a <code>null</code>, por isso o <code>leave</code> leva o nick e a senha certos. Sem isto, o jogo ficava aberto sem utilizador.</li>
+    <li>Contra o computador, o Desistir continua a terminar o <code>Jogo</code> local, como na 1.ª entrega.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (desistir na espera e a meio do jogo, o adversário a desistir, erro do leave, sair da sessão com e sem jogo e desistir contra o computador).</p>
 
 </body>
 </html>
