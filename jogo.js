@@ -501,8 +501,19 @@ $('btn-sair').onclick = function () {
     $('sessao').classList.add('escondido');
 };
 
+// Configuração: o primeiro a jogar e o nível só contam contra o computador
+$('adversario').onchange = function () {
+    const online = $('adversario').value === 'jogador';
+    $('primeiro').disabled = online;
+    $('nivel').disabled = online;
+};
+
 // Comandos
 $('btn-iniciar').onclick = function () {
+    if ($('adversario').value === 'jogador') {
+        if (!utilizador) return aviso('Entre com o seu nick e senha para jogar contra outro jogador.');
+        return aviso('O jogo contra outro jogador ainda não está disponível.');
+    }
     const primeiro = $('primeiro').value === 'computador' ? PRETO : BRANCO;
     jogo = new Jogo(primeiro, $('nivel').value);
     aviso('');

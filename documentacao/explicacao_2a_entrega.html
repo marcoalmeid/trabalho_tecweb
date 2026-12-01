@@ -22,6 +22,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     code { font-family: Menlo, Consolas, monospace; font-size: 8.6pt; background: #eef1f4; padding: 0 3px; border-radius: 3px; }
     pre { font-family: Menlo, Consolas, monospace; font-size: 8.2pt; line-height: 1.4; background: #161b22; color: #e6edf3; padding: 8px 10px; border-radius: 5px; margin: 6px 0; white-space: pre-wrap; break-inside: avoid; }
     pre .s { color: #f0c674; }
+    pre .c { color: #8b949e; }
     .progresso { columns: 2; column-gap: 24px; list-style: none; padding: 0; font-size: 9pt; margin: 4px 0; }
     .progresso li { margin: 1px 0; color: #8c959f; }
     .progresso li.feito { color: #1a7f37; font-weight: bold; }
@@ -36,7 +37,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 
 <ul class="progresso">
     <li class="feito">1. Login com register e mostrar o nick (feito)</li>
-    <li>2. Opção «contra outro jogador»</li>
+    <li class="feito">2. Opção «contra outro jogador» (feito)</li>
     <li>3. join com o grupo e mensagem de espera</li>
     <li>4. EventSource para o update</li>
     <li>5. Tabuleiro a partir do pieces e selected</li>
@@ -86,6 +87,28 @@ $(<span class="s">'form-login'</span>).onsubmit = function (e) {
     <li>Erros: com a senha errada, o servidor devolve 400 com <code>error</code> e a mensagem aparece na área de mensagens. Se o servidor estiver em baixo (devolve HTML) ou não houver rede, o <code>.catch</code> mostra «Não foi possível contactar o servidor.»</li>
 </ul>
 <p class="teste">Teste: simulação em Node com um servidor falso (registo, senha errada, sair, servidor em baixo) e um pedido inválido ao servidor real.</p>
+
+
+<h2>2. Opção «contra outro jogador» na configuração</h2>
+<p>No <code>index.html</code>, a opção «Outro jogador» deixou de ter <code>disabled</code> e as duas opções ganharam um <code>value</code>. Quando se escolhe «Outro jogador», «Primeiro a jogar» e «Nível» ficam desativados, porque online quem começa é decidido pelo servidor e não há IA. Para jogar online é preciso ter entrado, porque o <code>join</code> pede o nick e a senha.</p>
+<pre>$(<span class="s">'adversario'</span>).onchange = function () {
+    const online = $(<span class="s">'adversario'</span>).value === <span class="s">'jogador'</span>;
+    $(<span class="s">'primeiro'</span>).disabled = online;
+    $(<span class="s">'nivel'</span>).disabled = online;
+};
+
+$(<span class="s">'btn-iniciar'</span>).onclick = function () {
+    if ($(<span class="s">'adversario'</span>).value === <span class="s">'jogador'</span>) {
+        if (!utilizador) return aviso(<span class="s">'Entre com o seu nick e senha para jogar contra outro jogador.'</span>);
+        return aviso(<span class="s">'O jogo contra outro jogador ainda não está disponível.'</span>);
+    }
+    <span class="c">// ... jogo contra o computador, como na 1.ª entrega</span></pre>
+<ul>
+    <li><code>onchange</code> corre sempre que se muda a opção da lista, e <code>.value</code> dá o <code>value</code> da opção escolhida. Com <code>disabled = true</code>, o navegador mostra a lista a cinzento e não deixa mexer nela.</li>
+    <li><code>utilizador</code> é <code>null</code> enquanto ninguém entrar, por isso <code>!utilizador</code> é verdadeiro. O <code>return aviso(...)</code> mostra a mensagem e sai sem começar um jogo contra o computador.</li>
+    <li>A segunda mensagem é provisória. No ponto 3 é trocada pelo pedido <code>join</code>.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (trocar de adversário, iniciar sem e com login, voltar ao computador e jogar).</p>
 
 </body>
 </html>
