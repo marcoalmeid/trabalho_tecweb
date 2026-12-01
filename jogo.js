@@ -399,6 +399,8 @@ let idJogo = null; // identificador do jogo no servidor, devolvido pelo join
 let fonte = null;  // EventSource que recebe os updates do jogo
 let minhaCor = null; // 'Blue' ou 'Red', vem no players do primeiro update
 let pecas = null;    // último pieces recebido
+let vez = null;      // nick de quem tem a vez
+let propostas = [];  // último acceptedDraw: quem já propôs o empate
 const resultados = {}; // classificações desta sessão, por jogador e nível
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -548,10 +550,18 @@ function receberUpdate(dados) {
     // há updates só com a seleção, sem pieces: desenha-se o último tabuleiro recebido
     if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);
     if ('winner' in dados) return terminarOnline(dados.winner);
-    if (dados.turn) {
-        const vez = dados.turn === utilizador ? 'É a sua vez.' : 'Vez de ' + dados.turn + '.';
-        $('mensagem').textContent = vez + ' As suas peças são as ' + CORES[minhaCor] + '.';
-    }
+    if (dados.turn) vez = dados.turn;
+    if (dados.acceptedDraw) propostas = dados.acceptedDraw;
+
+    let texto = vez === utilizador ? 'É a sua vez.' : 'Vez de ' + vez + '.';
+    texto += ' As suas peças são as ' + CORES[minhaCor] + '.';
+    // com os dois nicks no acceptedDraw o jogo acaba logo, por isso aqui há no máximo um
+    const adversarioPropos = propostas.length > 0 && !propostas.includes(utilizador);
+    if (adversarioPropos) texto += ' O adversário propôs empate.';
+    else if (propostas.length > 0) texto += ' Propôs empate, falta o adversário aceitar.';
+    $('mensagem').textContent = texto;
+    $('btn-empate').disabled = false;
+    $('btn-empate').textContent = adversarioPropos ? 'Aceitar empate' : 'Propor empate';
 }
 
 // No fim de cada jogo é preciso fechar o EventSource. Sem vencedor (null) é empate ou saída na espera
@@ -560,7 +570,10 @@ function terminarOnline(vencedor) {
     fonte = null;
     idJogo = null;
     pecas = null;
+    propostas = [];
     $('btn-iniciar').disabled = false;
+    $('btn-empate').disabled = true;
+    $('btn-empate').textContent = 'Propor empate';
     if (vencedor === null) $('mensagem').textContent = 'O jogo terminou sem vencedor.';
     else if (vencedor === utilizador) $('mensagem').textContent = 'Ganhou!';
     else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
@@ -586,6 +599,13 @@ function clicarOnline(l, c) {
         .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
+// O draw serve para propor e para aceitar, mesmo fora da vez. O jogo empata quando os dois o fizerem
+function empateOnline() {
+    pedido('draw', { nick: utilizador, password: senha, game: idJogo })
+        .then(dados => aviso(dados.error || ''))
+        .catch(() => aviso('Não foi possível contactar o servidor.'));
+}
+
 // Configuração: o primeiro a jogar e o nível só contam contra o computador
 $('adversario').onchange = function () {
     const online = $('adversario').value === 'jogador';
@@ -604,7 +624,10 @@ $('btn-iniciar').onclick = function () {
     aviso('');
     jogo.continuar();
 };
-$('btn-empate').onclick = () => jogo.empate();
+$('btn-empate').onclick = function () {
+    if (idJogo) empateOnline();
+    else jogo.empate();
+};
 $('btn-desistir').onclick = () => jogo.terminar(PRETO, 'Desistiu do jogo.');
 $('btn-instrucoes').onclick = () => $('instrucoes').classList.remove('escondido');
 $('btn-classificacoes').onclick = () => $('classificacoes').classList.remove('escondido');

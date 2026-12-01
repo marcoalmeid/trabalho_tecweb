@@ -43,7 +43,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">5. Tabuleiro a partir do pieces e selected (feito)</li>
     <li class="feito">6. Um notify por clique (feito)</li>
     <li class="feito">7. Erros do servidor nas mensagens (feito)</li>
-    <li>8. Empate com draw</li>
+    <li class="feito">8. Empate com draw (feito)</li>
     <li>9. Desistir com leave e mostrar o vencedor</li>
     <li>10. Timeout de 2 minutos</li>
     <li>11. Classificações online com ranking</li>
@@ -145,10 +145,11 @@ fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
 function receberUpdate(dados) {
     <span class="c">// ... guarda a cor e desenha o tabuleiro (ponto 5)</span>
     if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
-    if (dados.turn) {
-        const vez = dados.turn === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + dados.turn + <span class="s">'.'</span>;
-        $(<span class="s">'mensagem'</span>).textContent = vez + <span class="s">' As suas peças são as '</span> + CORES[minhaCor] + <span class="s">'.'</span>;
-    }
+    if (dados.turn) vez = dados.turn;
+    let texto = vez === utilizador ? <span class="s">'É a sua vez.'</span> : <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;
+    texto += <span class="s">' As suas peças são as '</span> + CORES[minhaCor] + <span class="s">'.'</span>;
+    <span class="c">// ... proposta de empate (ponto 8)</span>
+    $(<span class="s">'mensagem'</span>).textContent = texto;
 }
 
 function terminarOnline(vencedor) {
@@ -156,6 +157,7 @@ function terminarOnline(vencedor) {
     fonte = null;
     idJogo = null;
     pecas = null; <span class="c">// ponto 6</span>
+    <span class="c">// ... esquece as propostas e desativa o empate (ponto 8)</span>
     $(<span class="s">'btn-iniciar'</span>).disabled = false;
     if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
     else if (vencedor === utilizador) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Ganhou!'</span>;
@@ -240,6 +242,31 @@ function erroUpdate() {
     <li>As mensagens do servidor vêm em inglês e aparecem tal como chegam, a vermelho, por baixo da mensagem do jogo.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (erros do register, join, update e notify, e a ligação a cair e a voltar) e, no Chrome, um update inválido ao servidor real, que dá um só <code>onerror</code> com <code>readyState</code> 2.</p>
+
+
+<h2>8. Empate com <code>draw</code> e aviso quando o adversário propõe</h2>
+<p>Num jogo online, o botão de empate fica ativo quando aparece o adversário e faz o pedido <code>draw</code>, que serve para propor e para aceitar, mesmo fora da vez. O servidor avisa os dois jogadores pelo <code>update</code>, com o <code>acceptedDraw</code> (quem já propôs). Quando lá estão os dois nicks, o update traz também <code>winner: null</code> e o jogo acaba empatado. Como nem todos os updates trazem o <code>turn</code> e o <code>acceptedDraw</code>, os últimos ficam guardados em <code>vez</code> e <code>propostas</code>.</p>
+<pre>function empateOnline() {
+    pedido(<span class="s">'draw'</span>, { nick: utilizador, password: senha, game: idJogo })
+        .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
+        .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
+}
+
+<span class="c">// no receberUpdate</span>
+if (dados.acceptedDraw) propostas = dados.acceptedDraw;
+<span class="c">// ... texto com a vez (ponto 4)</span>
+const adversarioPropos = propostas.length &gt; 0 &amp;&amp; !propostas.includes(utilizador);
+if (adversarioPropos) texto += <span class="s">' O adversário propôs empate.'</span>;
+else if (propostas.length &gt; 0) texto += <span class="s">' Propôs empate, falta o adversário aceitar.'</span>;
+$(<span class="s">'mensagem'</span>).textContent = texto;
+$(<span class="s">'btn-empate'</span>).disabled = false;
+$(<span class="s">'btn-empate'</span>).textContent = adversarioPropos ? <span class="s">'Aceitar empate'</span> : <span class="s">'Propor empate'</span>;</pre>
+<ul>
+    <li><code>includes</code> diz se um valor está no array. Se o <code>acceptedDraw</code> tem um nick que não é o nosso, foi o adversário que propôs, e o botão passa a «Aceitar empate» (faz o mesmo pedido).</li>
+    <li>O <code>onclick</code> do botão chama <code>empateOnline</code> se houver <code>idJogo</code>, e senão o <code>jogo.empate()</code> da 1.ª entrega. No fim, o <code>terminarOnline</code> desativa o botão e esvazia <code>propostas</code>.</li>
+    <li>O enunciado não diz se a proposta se perde quando alguém joga. Se vier um <code>acceptedDraw</code> vazio, o aviso desaparece.</li>
+</ul>
+<p class="teste">Teste: simulação em Node (propor fora da vez, proposta do adversário, empate por acordo, erro do draw e empate contra o computador).</p>
 
 </body>
 </html>
