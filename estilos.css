@@ -116,6 +116,13 @@ button:disabled {
     overflow: visible;
 }
 
+/* Canvas da animação: 40 px maior do que o tabuleiro, para as peças das bordas caberem inteiras */
+#animacao {
+    position: absolute;
+    top: -20px;
+    left: -20px;
+}
+
 .casa {
     position: absolute;
     width: 40px;

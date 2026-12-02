@@ -6,6 +6,8 @@ const PRETO = 'P';
 const NOMES = { B: 'As brancas', P: 'As pretas' };
 const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 const ESPERA = 800; // ms entre passos do computador
+const DURACAO = 300; // ms que uma peça demora a deslizar na animação
+const COR_PECA = { branca: '#fbf7ef', preta: '#222', azul: '#2f6fde', vermelha: '#d33a2c' }; // as do CSS, para o Canvas
 const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/';
 const GRUPO = 15; // número do grupo na pauta, para só emparelhar com jogadores do grupo
 const CORES = { Blue: 'azuis', Red: 'vermelhas' }; // cores das peças nos jogos online
@@ -390,6 +392,75 @@ function pedido(nome, dados) {
 }
 
 
+// ---------------- Animação ----------------
+
+let animada = null; // casa de destino da peça que está a deslizar, escondida até a animação acabar
+
+// Peça mostrada em cada casa ('branca', 'preta', 'azul', 'vermelha' ou ''), lida das classes das div
+function pecasMostradas() {
+    const pecas = [];
+    for (let l = 0; l < 5; l++) {
+        pecas.push([]);
+        for (let c = 0; c < 5; c++) {
+            let peca = '';
+            for (const cor in COR_PECA)
+                if (casasDiv[l][c].classList.contains(cor)) peca = cor;
+            pecas[l].push(peca);
+        }
+    }
+    return pecas;
+}
+
+// Compara o tabuleiro antes e depois de desenhar. Se só uma peça chegou a uma casa nova, anima-a desde
+// a casa de onde saiu uma peça da mesma cor. No início de um jogo mudam muitas casas e não se anima nada
+function animarJogada(antes) {
+    const depois = pecasMostradas();
+    const sairam = [];
+    const chegaram = [];
+    for (let l = 0; l < 5; l++) {
+        for (let c = 0; c < 5; c++) {
+            if (antes[l][c] && antes[l][c] !== depois[l][c]) sairam.push({ l, c, cor: antes[l][c] });
+            if (depois[l][c] && depois[l][c] !== antes[l][c]) chegaram.push({ l, c, cor: depois[l][c] });
+        }
+    }
+    if (chegaram.length !== 1) return;
+    const de = sairam.find(p => p.cor === chegaram[0].cor);
+    if (de) deslizar(de, chegaram[0]);
+}
+
+// Desenha no Canvas a peça a deslizar em linha reta de `de` para `para`, uma vez por frame
+function deslizar(de, para) {
+    const tela = $('animacao');
+    const ctx = tela.getContext('2d');
+    ctx.fillStyle = COR_PECA[para.cor];
+    ctx.shadowColor = '#555';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    animada = para;
+    casasDiv[para.l][para.c].classList.add('escondido');
+
+    let inicio = null;
+    function passo(tempo) {
+        if (inicio === null) inicio = tempo;
+        const t = Math.min((tempo - inicio) / DURACAO, 1); // parte do caminho já feita, de 0 a 1
+        ctx.clearRect(0, 0, tela.width, tela.height);
+        if (t < 1) {
+            // as casas estão a 75 px umas das outras, e o Canvas começa 20 px antes da primeira
+            const x = 20 + 75 * (de.c + (para.c - de.c) * t);
+            const y = 20 + 75 * (de.l + (para.l - de.l) * t);
+            ctx.beginPath();
+            ctx.arc(x, y, 20, 0, 2 * Math.PI);
+            ctx.fill();
+            requestAnimationFrame(passo);
+        } else {
+            animada = null;
+            casasDiv[para.l][para.c].classList.remove('escondido');
+        }
+    }
+    requestAnimationFrame(passo);
+}
+
+
 // ---------------- Interface ----------------
 
 let jogo = null;
@@ -426,6 +497,13 @@ function criarTabuleiro() {
     }
     $('tabuleiro').appendChild(svg);
 
+    // Canvas da animação: fica por cima das linhas e por baixo das casas, que são criadas depois
+    const tela = document.createElement('canvas');
+    tela.id = 'animacao';
+    tela.width = 340;
+    tela.height = 340;
+    $('tabuleiro').appendChild(tela);
+
     const casas = [];
     for (let l = 0; l < 5; l++) {
         casas.push([]);
@@ -448,6 +526,7 @@ function criarTabuleiro() {
 const casasDiv = criarTabuleiro();
 
 function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturaveis = []) {
+    const antes = pecasMostradas();
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             const p = { l, c };
@@ -458,23 +537,28 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturave
             if (destinos.some(d => igual(d.para, p))) classe += ' destino';
             if (contem(soprar, p)) classe += ' soprar';
             if (contem(capturaveis, p)) classe += ' capturavel';
+            if (igual(p, animada)) classe += ' escondido';
             casasDiv[l][c].className = classe;
         }
     }
+    animarJogada(antes);
 }
 
 // Tabuleiro de um jogo online, como vem do servidor: pecas[l][c] é 'Blue', 'Red' ou null.
 // As casas do selected ({ row, column }) ficam destacadas
 function desenharOnline(pecas, selecionadas) {
+    const antes = pecasMostradas();
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             let classe = 'casa';
             if (pecas[l][c] === 'Blue') classe += ' azul';
             if (pecas[l][c] === 'Red') classe += ' vermelha';
             if (selecionadas.some(p => p.row === l && p.column === c)) classe += ' selecionada';
+            if (igual({ l, c }, animada)) classe += ' escondido';
             casasDiv[l][c].className = classe;
         }
     }
+    animarJogada(antes);
 }
 
 function aviso(texto) {

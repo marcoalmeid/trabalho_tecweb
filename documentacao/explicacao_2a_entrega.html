@@ -48,7 +48,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">10. Timeout de 2 minutos (feito)</li>
     <li class="feito">11. Classificações online com ranking (feito)</li>
     <li class="feito">12. Classificações locais com localStorage (feito)</li>
-    <li>13. Animação com Canvas</li>
+    <li class="feito">13. Animação com Canvas (feito)</li>
     <li>14. HTML e CSS validados</li>
     <li>15. ZIP aceite no Mooshak até 11/12</li>
     <li>16. Marcar a apresentação</li>
@@ -358,6 +358,60 @@ mostrarClassificacao();</pre>
     <li>Nas páginas abertas a partir de <code>file://</code>, o Chrome usa o mesmo <code>localStorage</code> para todos os ficheiros locais. Por isso a chave tem o nome do jogo, para não se misturar com outros trabalhos.</li>
 </ul>
 <p class="teste">Teste: simulação em Node com um <code>localStorage</code> falso, reabrindo a página num contexto novo (resultados guardados, somados e ordenados), e três arranques do Chrome com o mesmo perfil: a tabela mantém-se e o terceiro jogo soma ao que estava guardado.</p>
+
+
+<h2>13. Animação com Canvas</h2>
+<p>É a outra valorização: usar o Canvas para melhorar a apresentação, por exemplo com animações do movimento das peças. Agora, quando uma peça muda de casa, desliza em linha reta da origem até ao destino em 300 ms (<code>DURACAO</code>). A animação está no desenho do tabuleiro, por isso serve tanto contra o computador como online. O <code>desenhar</code> e o <code>desenharOnline</code> leem as peças que estão à vista antes de mudarem as classes (<code>pecasMostradas</code>), e no fim <code>animarJogada</code> compara-as com as novas. Se só uma peça chegou a uma casa nova, é animada desde a casa de onde saiu uma peça da mesma cor. O Canvas é criado no <code>criarTabuleiro</code>, entre as linhas e as casas, com 340×340 px: no CSS fica 20 px para fora do tabuleiro, para as peças das bordas caberem inteiras.</p>
+<pre>function animarJogada(antes) {
+    const depois = pecasMostradas();
+    const sairam = [];
+    const chegaram = [];
+    for (let l = 0; l &lt; 5; l++) {
+        for (let c = 0; c &lt; 5; c++) {
+            if (antes[l][c] &amp;&amp; antes[l][c] !== depois[l][c])
+                sairam.push({ l, c, cor: antes[l][c] });
+            if (depois[l][c] &amp;&amp; depois[l][c] !== antes[l][c])
+                chegaram.push({ l, c, cor: depois[l][c] });
+        }
+    }
+    if (chegaram.length !== 1) return;
+    const de = sairam.find(p =&gt; p.cor === chegaram[0].cor);
+    if (de) deslizar(de, chegaram[0]);
+}</pre>
+<pre>function deslizar(de, para) {
+    const tela = $(<span class="s">'animacao'</span>);
+    const ctx = tela.getContext(<span class="s">'2d'</span>);
+    ctx.fillStyle = COR_PECA[para.cor];
+    <span class="c">// ... sombra igual à do CSS (shadowColor, shadowBlur, shadowOffsetY)</span>
+    animada = para;
+    casasDiv[para.l][para.c].classList.add(<span class="s">'escondido'</span>);
+
+    let inicio = null;
+    function passo(tempo) {
+        if (inicio === null) inicio = tempo;
+        const t = Math.min((tempo - inicio) / DURACAO, 1); <span class="c">// parte do caminho já feita, de 0 a 1</span>
+        ctx.clearRect(0, 0, tela.width, tela.height);
+        if (t &lt; 1) {
+            const x = 20 + 75 * (de.c + (para.c - de.c) * t);
+            const y = 20 + 75 * (de.l + (para.l - de.l) * t);
+            ctx.beginPath();
+            ctx.arc(x, y, 20, 0, 2 * Math.PI);
+            ctx.fill();
+            requestAnimationFrame(passo);
+        } else {
+            animada = null;
+            casasDiv[para.l][para.c].classList.remove(<span class="s">'escondido'</span>);
+        }
+    }
+    requestAnimationFrame(passo);
+}</pre>
+<ul>
+    <li><code>requestAnimationFrame</code> pede ao navegador para chamar <code>passo</code> antes do próximo frame (cerca de 60 por segundo) e passa-lhe o tempo em ms. <code>t</code> vai de 0 a 1 com o tempo, e a posição é a origem mais a fração <code>t</code> do caminho. Em cada frame, o <code>clearRect</code> apaga o círculo anterior.</li>
+    <li><code>getContext('2d')</code> dá o contexto de desenho. A peça é um <code>arc</code> de raio 20 (as <code>div</code> têm 40 px) preenchido com <code>fill</code>, com as cores do CSS (<code>COR_PECA</code>) e a mesma sombra.</li>
+    <li>Enquanto a peça desliza, a casa de destino tem a classe <code>escondido</code>, para a peça não aparecer duas vezes. A casa fica em <code>animada</code>, e o <code>desenhar</code> mantém-na escondida se for chamado a meio (por exemplo, quando a vez passa ao computador).</li>
+    <li>As peças que só desaparecem (capturadas ou sopradas) não são animadas, e no início de um jogo mudam muitas casas e não se anima nada. Online, uma captura múltipla chega num só update, por isso a peça desliza em linha reta até à última casa.</li>
+</ul>
+<p class="teste">Teste: simulação em Node com um Canvas falso e um <code>requestAnimationFrame</code> controlado (posição em cada frame, destino escondido, fim limpo, captura online e sopro) e no Chrome, com uma jogada e a resposta do computador: a meio dos 300 ms o Canvas tem a peça pintada (cerca de 1250 píxeis, a área de um círculo de raio 20) e no fim fica limpo.</p>
 
 </body>
 </html>
