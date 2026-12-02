@@ -15,7 +15,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     h1 { font-size: 18pt; margin: 0; }
     .subtitulo { color: #57606a; margin: 2px 0 8px; }
     hr { border: 0; border-top: 2px solid #1f2328; margin: 0 0 10px; }
-    h2 { font-size: 12.5pt; margin: 16px 0 4px; border-bottom: 1px solid #d0d7de; padding-bottom: 2px; }
+    h2 { font-size: 12.5pt; margin: 16px 0 4px; border-bottom: 1px solid #d0d7de; padding-bottom: 2px; break-after: avoid; }
     p { margin: 4px 0; }
     ul { margin: 4px 0; padding-left: 18px; }
     li { margin: 2px 0; }
@@ -26,13 +26,13 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     .progresso { columns: 2; column-gap: 24px; list-style: none; padding: 0; font-size: 9pt; margin: 4px 0; }
     .progresso li { margin: 1px 0; color: #8c959f; }
     .progresso li.feito { color: #1a7f37; font-weight: bold; }
-    .teste { color: #57606a; font-size: 9pt; }
+    .teste { color: #57606a; font-size: 9pt; break-inside: avoid; }
 </style>
 </head>
 <body>
 
 <h1>Alquerque: 2.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. Última atualização: 01/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 02/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -86,7 +86,8 @@ $(<span class="s">'form-login'</span>).onsubmit = function (e) {
     <li><code>e.preventDefault()</code> impede que o formulário recarregue a página. <code>{ nick, password }</code> é o mesmo que <code>{ nick: nick, password: password }</code>, com os nomes que o servidor espera.</li>
     <li>Erros: com a senha errada, o servidor devolve 400 com <code>error</code> e a mensagem aparece na área de mensagens. Se o servidor estiver em baixo (devolve HTML) ou não houver rede, o <code>.catch</code> mostra «Não foi possível contactar o servidor.»</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um servidor falso (registo, senha errada, sair, servidor em baixo) e um pedido inválido ao servidor real.</p>
+<p class="teste">Teste: simulação em Node com um servidor falso (registo, senha errada, sair, servidor em baixo) e um pedido inválido ao servidor real.<br>
+Ficheiros: jogo.js (+26 −5).</p>
 
 
 <h2>2. Opção «contra outro jogador» na configuração</h2>
@@ -107,7 +108,8 @@ $(<span class="s">'btn-iniciar'</span>).onclick = function () {
     <li><code>onchange</code> corre sempre que se muda a opção da lista, e <code>.value</code> dá o <code>value</code> da opção escolhida. Com <code>disabled = true</code>, o navegador mostra a lista a cinzento e não deixa mexer nela.</li>
     <li><code>utilizador</code> é <code>null</code> enquanto ninguém entrar, por isso <code>!utilizador</code> é verdadeiro. O <code>return</code> sai da função sem começar um jogo contra o computador.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (trocar de adversário, iniciar sem e com login, voltar ao computador e jogar).</p>
+<p class="teste">Teste: simulação em Node (trocar de adversário, iniciar sem e com login, voltar ao computador e jogar).<br>
+Ficheiros: jogo.js (+11), index.html (+2 −2).</p>
 
 
 <h2>3. <code>join</code> com o número do grupo e mensagem de espera</h2>
@@ -133,7 +135,8 @@ function juntar() {
     <li>O Iniciar fica desativado para não se fazer outro <code>join</code> durante a espera.</li>
     <li>Erros: se o nick e a senha não corresponderem, o servidor responde 401 com <code>error</code>, e a mensagem aparece na área de mensagens.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real.</p>
+<p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real.<br>
+Ficheiros: jogo.js (+16 −1).</p>
 
 
 <h2>4. <code>EventSource</code> para o <code>update</code>, fechado no fim de cada jogo</h2>
@@ -171,7 +174,8 @@ function terminarOnline(vencedor) {
     <li>Escreve-se <code>'winner' in dados</code> e não <code>if (dados.winner)</code>, porque o <code>winner</code> pode ser <code>null</code> (empate ou saída na espera) e <code>null</code> conta como falso.</li>
     <li>O primeiro update traz <code>pieces</code>, <code>initial</code>, <code>turn</code> e <code>players</code>, o que quer dizer que apareceu adversário. A mensagem de espera passa então a dizer de quem é a vez. A mensagem com o vencedor também já fica feita aqui. O tabuleiro desenhado a partir do <code>pieces</code> é o ponto 5.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um <code>EventSource</code> a sério e um servidor falso de Server-Sent Events (perder, sair na espera e ganhar, com o servidor a confirmar que a ligação fecha) e um update inválido ao servidor real (400, «Invalid game reference»).</p>
+<p class="teste">Teste: simulação em Node com um <code>EventSource</code> a sério e um servidor falso de Server-Sent Events (perder, sair na espera e ganhar, com o servidor a confirmar que a ligação fecha) e um update inválido ao servidor real (400, «Invalid game reference»).<br>
+Ficheiros: jogo.js (+22).</p>
 
 
 <h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e destacar o <code>selected</code></h2>
@@ -198,7 +202,8 @@ if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);
     <li>Há updates só com a seleção, sem <code>pieces</code> (por exemplo, quando se escolhe a peça). Por isso o último <code>pieces</code> fica guardado em <code>pecas</code> e é esse que se desenha. Os updates sem nenhum dos dois (por exemplo, só com <code>acceptedDraw</code>) não mexem no tabuleiro. Se não vier <code>selected</code>, <code>dados.selected || []</code> dá uma lista vazia.</li>
     <li>O tabuleiro não roda: quem não começa joga do lado de cima.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (posição inicial, update só com selected, jogada, update sem pieces, fim do jogo e um jogo com as vermelhas) e captura de ecrã da página com um update falso.</p>
+<p class="teste">Teste: simulação em Node (posição inicial, update só com selected, jogada, update sem pieces, fim do jogo e um jogo com as vermelhas) e captura de ecrã da página com um update falso.<br>
+Ficheiros: jogo.js (+25 −1), estilos.css (+2).</p>
 
 
 <h2>6. Um <code>notify</code> por clique, incluindo soprar e repetir a última casa</h2>
@@ -221,7 +226,8 @@ function clicarOnline(l, c) {
     <li>A posição vai no formato do servidor, <code>{ row, column }</code>. A resposta é <code>{}</code> ou <code>{ error }</code>, e <code>aviso(dados.error || '')</code> mostra o erro (por exemplo «not your turn to play») ou limpa o aviso.</li>
     <li><code>pecas</code> só é preenchido no primeiro update, por isso <code>!pecas</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).</p>
+<p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).<br>
+Ficheiros: jogo.js (+12 −1), index.html (+1).</p>
 
 
 <h2>7. Mostrar os erros do servidor na área de mensagens</h2>
@@ -243,7 +249,8 @@ function erroUpdate() {
     <li>Com a ligação fechada o jogo não pode continuar, e por isso <code>terminarOnline(null)</code> faz a limpeza do fim do jogo: fecha a fonte, apaga o <code>idJogo</code> e volta a ativar o Iniciar.</li>
     <li>As mensagens do servidor vêm em inglês e aparecem tal como chegam, a vermelho, por baixo da mensagem do jogo.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (erros do register, join, update e notify, e a ligação a cair e a voltar) e, no Chrome, um update inválido ao servidor real, que dá um só <code>onerror</code> com <code>readyState</code> 2.</p>
+<p class="teste">Teste: simulação em Node (erros do register, join, update e notify, e a ligação a cair e a voltar) e, no Chrome, um update inválido ao servidor real, que dá um só <code>onerror</code> com <code>readyState</code> 2.<br>
+Ficheiros: jogo.js (+13).</p>
 
 
 <h2>8. Empate com <code>draw</code> e aviso quando o adversário propõe</h2>
@@ -268,7 +275,8 @@ $(<span class="s">'btn-empate'</span>).textContent = adversarioPropos ? <span cl
     <li>O <code>onclick</code> do botão chama <code>empateOnline</code> se houver <code>idJogo</code>, e senão o <code>jogo.empate()</code> da 1.ª entrega. No fim, o <code>terminarOnline</code> desativa o botão e esvazia <code>propostas</code>.</li>
     <li>O enunciado não diz se a proposta se perde quando alguém joga. Se vier um <code>acceptedDraw</code> vazio, o aviso desaparece.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (propor fora da vez, proposta do adversário, empate por acordo, erro do draw e empate contra o computador).</p>
+<p class="teste">Teste: simulação em Node (propor fora da vez, proposta do adversário, empate por acordo, erro do draw e empate contra o computador).<br>
+Ficheiros: jogo.js (+28 −5), index.html (+1).</p>
 
 
 <h2>9. Desistir com <code>leave</code> e mostrar o vencedor</h2>
@@ -294,7 +302,8 @@ $(<span class="s">'btn-sair'</span>).onclick = function () {
     <li>No Sair, o objeto do pedido é criado antes de <code>utilizador</code> e <code>senha</code> passarem a <code>null</code>, por isso o <code>leave</code> leva o nick e a senha certos. Sem isto, o jogo ficava aberto sem utilizador.</li>
     <li>Contra o computador, o Desistir continua a terminar o <code>Jogo</code> local, como na 1.ª entrega.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (desistir na espera e a meio do jogo, o adversário a desistir, erro do leave, sair da sessão com e sem jogo e desistir contra o computador).</p>
+<p class="teste">Teste: simulação em Node (desistir na espera e a meio do jogo, o adversário a desistir, erro do leave, sair da sessão com e sem jogo e desistir contra o computador).<br>
+Ficheiros: jogo.js (+14 −1), index.html (+1).</p>
 
 
 <h2>10. Contar com o timeout de 2 minutos</h2>
@@ -307,7 +316,8 @@ let texto = vez === utilizador ? <span class="s">'É a sua vez (tem 2 minutos pa
     <li>Não há contagem decrescente na página. O enunciado não diz se o servidor recomeça os 2 minutos a cada clique ou só quando muda a vez, e por isso uma contagem feita no cliente podia não bater certo com a do servidor.</li>
     <li>O update do tempo esgotado é igual ao de uma desistência, e a página não sabe distinguir os dois. Mostra só o vencedor: «Perdeu! Ganhou zp.» ou «Ganhou!».</li>
 </ul>
-<p class="teste">Teste: simulação em Node com o exemplo do enunciado (tem a vez, não joga e chega <code>{"winner": "rui"}</code>): aviso dos 2 minutos só na sua vez, fim do jogo e <code>EventSource</code> fechado.</p>
+<p class="teste">Teste: simulação em Node com o exemplo do enunciado (tem a vez, não joga e chega <code>{"winner": "rui"}</code>): aviso dos 2 minutos só na sua vez, fim do jogo e <code>EventSource</code> fechado.<br>
+Ficheiros: jogo.js (+2 −1), index.html (+1).</p>
 
 
 <h2>11. Classificações online com <code>ranking</code></h2>
@@ -336,7 +346,8 @@ $(<span class="s">'btn-classificacoes'</span>).onclick = function () {
     <li><code>tabela.innerHTML = ''</code> apaga as linhas antigas, para não ficarem repetidas quando se abre o painel outra vez. Os valores entram com <code>textContent</code>, por isso um nick com HTML aparece como texto e não é interpretado.</li>
     <li>O painel abre logo e a tabela é preenchida quando chega a resposta. Cada linha do <code>ranking</code> tem <code>nick</code>, <code>victories</code> e <code>games</code>.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (pedido com o grupo, linhas, abrir outra vez, ranking vazio, erro e servidor em baixo) e captura de ecrã com o servidor real: o grupo 15 ainda está vazio, e com o grupo 99 dos exemplos aparecem os jogadores zp e other.</p>
+<p class="teste">Teste: simulação em Node (pedido com o grupo, linhas, abrir outra vez, ranking vazio, erro e servidor em baixo) e captura de ecrã com o servidor real: o grupo 15 ainda está vazio, e com o grupo 99 dos exemplos aparecem os jogadores zp e other.<br>
+Ficheiros: jogo.js (+22 −2), index.html (+9 −1), estilos.css (+4).</p>
 
 
 <h2>12. Classificações locais com <code>localStorage</code></h2>
@@ -357,7 +368,8 @@ mostrarClassificacao();</pre>
     <li>Da primeira vez ainda não há nada guardado: o <code>getItem</code> dá <code>null</code>, o <code>JSON.parse(null)</code> também, e o <code>|| {}</code> começa com um objeto vazio.</li>
     <li>Nas páginas abertas a partir de <code>file://</code>, o Chrome usa o mesmo <code>localStorage</code> para todos os ficheiros locais. Por isso a chave tem o nome do jogo, para não se misturar com outros trabalhos.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um <code>localStorage</code> falso, reabrindo a página num contexto novo (resultados guardados, somados e ordenados), e três arranques do Chrome com o mesmo perfil: a tabela mantém-se e o terceiro jogo soma ao que estava guardado.</p>
+<p class="teste">Teste: simulação em Node com um <code>localStorage</code> falso, reabrindo a página num contexto novo (resultados guardados, somados e ordenados), e três arranques do Chrome com o mesmo perfil: a tabela mantém-se e o terceiro jogo soma ao que estava guardado.<br>
+Ficheiros: jogo.js (+9 −2), README.md (+1 −1).</p>
 
 
 <h2>13. Animação com Canvas</h2>
@@ -411,7 +423,8 @@ mostrarClassificacao();</pre>
     <li>Enquanto a peça desliza, a casa de destino tem a classe <code>escondido</code>, para a peça não aparecer duas vezes. A casa fica em <code>animada</code>, e o <code>desenhar</code> mantém-na escondida se for chamado a meio (por exemplo, quando a vez passa ao computador).</li>
     <li>As peças que só desaparecem (capturadas ou sopradas) não são animadas, e no início de um jogo mudam muitas casas e não se anima nada. Online, uma captura múltipla chega num só update, por isso a peça desliza em linha reta até à última casa.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um Canvas falso e um <code>requestAnimationFrame</code> controlado (posição em cada frame, destino escondido, fim limpo, captura online e sopro) e no Chrome, com uma jogada e a resposta do computador: a meio dos 300 ms o Canvas tem a peça pintada (cerca de 1250 píxeis, a área de um círculo de raio 20) e no fim fica limpo.</p>
+<p class="teste">Teste: simulação em Node com um Canvas falso e um <code>requestAnimationFrame</code> controlado (posição em cada frame, destino escondido, fim limpo, captura online e sopro) e no Chrome, com uma jogada e a resposta do computador: a meio dos 300 ms o Canvas tem a peça pintada (cerca de 1250 píxeis, a área de um círculo de raio 20) e no fim fica limpo.<br>
+Ficheiros: jogo.js (+84), estilos.css (+7).</p>
 
 </body>
 </html>
