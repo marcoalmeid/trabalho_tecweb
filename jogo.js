@@ -401,7 +401,9 @@ let minhaCor = null; // 'Blue' ou 'Red', vem no players do primeiro update
 let pecas = null;    // último pieces recebido
 let vez = null;      // nick de quem tem a vez
 let propostas = [];  // último acceptedDraw: quem já propôs o empate
-const resultados = {}; // classificações desta sessão, por jogador e nível
+// classificações contra o computador, por jogador e nível. Ficam no localStorage para não se perderem
+// ao fechar o navegador; da primeira vez o getItem dá null e começa-se com um objeto vazio
+const resultados = JSON.parse(localStorage.getItem('classificacoes-alquerque')) || {};
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
 function criarTabuleiro() {
@@ -486,8 +488,12 @@ function registar(nivel, vencedor) {
     if (vencedor === BRANCO) resultados[id].vitorias++;
     else if (vencedor === PRETO) resultados[id].derrotas++;
     else resultados[id].empates++;
+    localStorage.setItem('classificacoes-alquerque', JSON.stringify(resultados));
+    mostrarClassificacao();
+}
 
-    // reconstrói a tabela, ordenada por número de vitórias
+// Tabela dos jogos contra o computador, ordenada por número de vitórias
+function mostrarClassificacao() {
     const tabela = $('tabela-computador');
     tabela.innerHTML = '';
     const linhas = Object.values(resultados).sort((a, b) => b.vitorias - a.vitorias);
@@ -669,3 +675,4 @@ for (const botao of document.querySelectorAll('.fechar'))
     botao.onclick = () => botao.parentElement.classList.add('escondido');
 
 desenhar(new Tabuleiro());
+mostrarClassificacao();

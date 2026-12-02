@@ -47,7 +47,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">9. Desistir com leave e mostrar o vencedor (feito)</li>
     <li class="feito">10. Timeout de 2 minutos (feito)</li>
     <li class="feito">11. Classificações online com ranking (feito)</li>
-    <li>12. Classificações locais com localStorage</li>
+    <li class="feito">12. Classificações locais com localStorage (feito)</li>
     <li>13. Animação com Canvas</li>
     <li>14. HTML e CSS validados</li>
     <li>15. ZIP aceite no Mooshak até 11/12</li>
@@ -337,6 +337,27 @@ $(<span class="s">'btn-classificacoes'</span>).onclick = function () {
     <li>O painel abre logo e a tabela é preenchida quando chega a resposta. Cada linha do <code>ranking</code> tem <code>nick</code>, <code>victories</code> e <code>games</code>.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (pedido com o grupo, linhas, abrir outra vez, ranking vazio, erro e servidor em baixo) e captura de ecrã com o servidor real: o grupo 15 ainda está vazio, e com o grupo 99 dos exemplos aparecem os jogadores zp e other.</p>
+
+
+<h2>12. Classificações locais com <code>localStorage</code></h2>
+<p>É uma das valorizações: os resultados dos jogos contra o computador têm de continuar lá depois de reiniciar o navegador. Na 1.ª entrega ficavam só no objeto <code>resultados</code>, que se perdia ao fechar a página. Agora, sempre que um jogo acaba, o <code>registar</code> guarda o objeto inteiro no <code>localStorage</code>, e quando a página abre o objeto é lido de lá e a tabela é logo desenhada. A parte que desenha a tabela passou para uma função própria, <code>mostrarClassificacao</code>, porque agora é chamada em dois sítios. O README foi atualizado.</p>
+<pre>const resultados = JSON.parse(localStorage.getItem(<span class="s">'classificacoes-alquerque'</span>)) || {};
+
+function registar(nivel, vencedor) {
+    <span class="c">// ... soma a vitória, derrota ou empate (1.ª entrega)</span>
+    localStorage.setItem(<span class="s">'classificacoes-alquerque'</span>, JSON.stringify(resultados));
+    mostrarClassificacao();
+}
+
+<span class="c">// no fim do ficheiro, quando a página abre</span>
+desenhar(new Tabuleiro());
+mostrarClassificacao();</pre>
+<ul>
+    <li>O <code>localStorage</code> guarda pares chave/valor só com texto, e por isso o objeto passa por <code>JSON.stringify</code> ao guardar e por <code>JSON.parse</code> ao ler. Ao contrário do <code>sessionStorage</code>, não se apaga quando o navegador fecha.</li>
+    <li>Da primeira vez ainda não há nada guardado: o <code>getItem</code> dá <code>null</code>, o <code>JSON.parse(null)</code> também, e o <code>|| {}</code> começa com um objeto vazio.</li>
+    <li>Nas páginas abertas a partir de <code>file://</code>, o Chrome usa o mesmo <code>localStorage</code> para todos os ficheiros locais. Por isso a chave tem o nome do jogo, para não se misturar com outros trabalhos.</li>
+</ul>
+<p class="teste">Teste: simulação em Node com um <code>localStorage</code> falso, reabrindo a página num contexto novo (resultados guardados, somados e ordenados), e três arranques do Chrome com o mesmo perfil: a tabela mantém-se e o terceiro jogo soma ao que estava guardado.</p>
 
 </body>
 </html>
