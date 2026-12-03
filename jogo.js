@@ -91,6 +91,26 @@ class Tabuleiro {
         return this.posicoes(cor).filter(p => this.capturas(p.l, p.c).length > 0);
     }
 
+    // Passos possíveis da peça em p. A meio de uma captura (visitadas não é null) só pode continuar a capturar
+    passos(p, visitadas) {
+        if (visitadas) return this.capturas(p.l, p.c, visitadas);
+        return this.capturas(p.l, p.c).concat(this.movimentos(p.l, p.c));
+    }
+
+    // Peças adversárias que `cor` pode capturar nesta jogada: só com a peça selecionada, se houver
+    capturaveis(cor, selecionada, visitadas) {
+        if (selecionada) {
+            return this.passos(selecionada, visitadas).filter(p => p.capturada).map(p => p.capturada);
+        }
+        const lista = [];
+        for (const p of this.posicoes(cor)) {
+            for (const passo of this.capturas(p.l, p.c)) {
+                if (!contem(lista, passo.capturada)) lista.push(passo.capturada);
+            }
+        }
+        return lista;
+    }
+
     // Todas as capturas múltiplas completas que começam em (l, c)
     sequencias(l, c, visitadas = [{ l, c }]) {
         const resultado = [];
@@ -179,23 +199,13 @@ class Jogo {
 
     // Passos possíveis da peça na posição p
     passos(p) {
-        if (this.visitadas) return this.tab.capturas(p.l, p.c, this.visitadas);
-        return this.tab.capturas(p.l, p.c).concat(this.tab.movimentos(p.l, p.c));
+        return this.tab.passos(p, this.visitadas);
     }
 
     // Peças do computador que o jogador pode capturar nesta jogada
     capturaveis() {
         if (this.fim || this.vez !== BRANCO) return [];
-        if (this.selecionada) {
-            return this.passos(this.selecionada).filter(p => p.capturada).map(p => p.capturada);
-        }
-        const lista = [];
-        for (const p of this.tab.posicoes(BRANCO)) {
-            for (const passo of this.tab.capturas(p.l, p.c)) {
-                if (!contem(lista, passo.capturada)) lista.push(passo.capturada);
-            }
-        }
-        return lista;
+        return this.tab.capturaveis(BRANCO, this.selecionada, this.visitadas);
     }
 
     // Clique do jogador na posição (l, c)
@@ -468,10 +478,16 @@ let utilizador = null;
 let senha = null;
 let idJogo = null; // identificador do jogo no servidor, devolvido pelo join
 let fonte = null;  // EventSource que recebe os updates do jogo
-let minhaCor = null; // 'Blue' ou 'Red', vem no players do primeiro update
-let pecas = null;    // último pieces recebido
-let vez = null;      // nick de quem tem a vez
-let propostas = [];  // último acceptedDraw: quem já propôs o empate
+let jogadores = null; // cor de cada nick ('Blue' ou 'Red'), vem no players do primeiro update
+let inicial = null;   // nick do jogador inicial: as peças dele começam em baixo e no Tabuleiro são as brancas
+let vez = null;       // nick de quem tem a vez
+let propostas = [];   // último acceptedDraw: quem já propôs o empate
+// O servidor só muda o pieces no fim de cada jogada. Para se ver a jogada a acontecer, como contra o
+// computador, cada casa clicada (o position de cada update) é logo aplicada ao tabOnline
+let tabOnline = null;       // null enquanto não há adversário
+let selOnline = null;       // peça que se está a mover
+let visitadasOnline = null; // casas percorridas na captura em curso (null se não está a capturar)
+let soprarOnline = [];      // peças que quem tem a vez pode soprar
 // classificações contra o computador, por jogador e nível. Ficam no localStorage para não se perderem
 // ao fechar o navegador; da primeira vez o getItem dá null e começa-se com um objeto vazio
 const resultados = JSON.parse(localStorage.getItem('classificacoes-alquerque')) || {};
@@ -525,36 +541,20 @@ function criarTabuleiro() {
 
 const casasDiv = criarTabuleiro();
 
-function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturaveis = []) {
+// `classes` são as classes CSS das peças de cada cor: brancas e pretas contra o computador, azuis e vermelhas online
+function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturaveis = [],
+    classes = { B: 'branca', P: 'preta' }) {
     const antes = pecasMostradas();
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             const p = { l, c };
             let classe = 'casa';
-            if (tab.casas[l][c] === BRANCO) classe += ' branca';
-            if (tab.casas[l][c] === PRETO) classe += ' preta';
+            if (tab.casas[l][c]) classe += ' ' + classes[tab.casas[l][c]];
             if (igual(p, selecionada)) classe += ' selecionada';
             if (destinos.some(d => igual(d.para, p))) classe += ' destino';
             if (contem(soprar, p)) classe += ' soprar';
             if (contem(capturaveis, p)) classe += ' capturavel';
             if (igual(p, animada)) classe += ' escondido';
-            casasDiv[l][c].className = classe;
-        }
-    }
-    animarJogada(antes);
-}
-
-// Tabuleiro de um jogo online, como vem do servidor: pecas[l][c] é 'Blue', 'Red' ou null.
-// As casas do selected ({ row, column }) ficam destacadas
-function desenharOnline(pecas, selecionadas) {
-    const antes = pecasMostradas();
-    for (let l = 0; l < 5; l++) {
-        for (let c = 0; c < 5; c++) {
-            let classe = 'casa';
-            if (pecas[l][c] === 'Blue') classe += ' azul';
-            if (pecas[l][c] === 'Red') classe += ' vermelha';
-            if (selecionadas.some(p => p.row === l && p.column === c)) classe += ' selecionada';
-            if (igual({ l, c }, animada)) classe += ' escondido';
             casasDiv[l][c].className = classe;
         }
     }
@@ -651,19 +651,95 @@ function juntar() {
         .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
-// Cada update só traz algumas propriedades (pieces, turn, selected, winner, ...)
+// Tabuleiro a partir do pieces do servidor ('Blue', 'Red' ou null)
+function tabuleiroOnline(pieces) {
+    const t = new Tabuleiro();
+    for (let l = 0; l < 5; l++) {
+        for (let c = 0; c < 5; c++) {
+            if (pieces[l][c] === null) t.casas[l][c] = null;
+            else t.casas[l][c] = pieces[l][c] === jogadores[inicial] ? BRANCO : PRETO;
+        }
+    }
+    return t;
+}
+
+// Classes CSS das peças online: as do jogador inicial são as brancas do Tabuleiro
+function classesOnline() {
+    if (jogadores[inicial] === 'Blue') return { B: 'azul', P: 'vermelha' };
+    return { B: 'vermelha', P: 'azul' };
+}
+
+// Todos os updates de um jogo trazem pieces, turn e players. Os de cada clique trazem também o position,
+// e os do empate o acceptedDraw. O winner vem no fim, às vezes sozinho (desistência ou tempo esgotado)
 function receberUpdate(dados) {
-    if (dados.players) minhaCor = dados.players[utilizador];
-    if (dados.pieces) pecas = dados.pieces;
-    // há updates só com a seleção, sem pieces: desenha-se o último tabuleiro recebido
-    if (dados.pieces || dados.selected) desenharOnline(pecas, dados.selected || []);
-    if ('winner' in dados) return terminarOnline(dados.winner);
+    if (dados.players && !tabOnline) {
+        // primeiro update: apareceu um adversário
+        jogadores = dados.players;
+        inicial = dados.initial;
+        vez = dados.turn;
+        tabOnline = tabuleiroOnline(dados.pieces);
+    }
+    if (dados.position) {
+        const p = { l: dados.position.row, c: dados.position.column };
+        receberCasa(p, dados.turn !== vez, dados.pieces);
+    }
     if (dados.turn) vez = dados.turn;
     if (dados.acceptedDraw) propostas = dados.acceptedDraw;
+    if ('winner' in dados) return terminarOnline(dados.winner);
+    mostrarOnline();
+}
+
+// Casa clicada por quem tem a vez. Aplica-se ao tabOnline como no Jogo.clicar: soprar, escolher ou
+// largar a peça e saltar numa captura. Quando a vez muda, a jogada acabou e o servidor manda o pieces novo
+function receberCasa(p, mudouVez, pieces) {
+    const cor = vez === inicial ? BRANCO : PRETO; // cor de quem está a jogar
+    if (mudouVez) {
+        // o adversário pode soprar a peça que parou uma captura a meio ou, depois de um
+        // movimento simples, as que podiam ter capturado (como no Jogo.fazerPasso)
+        if (visitadasOnline) {
+            const podiaContinuar = tabOnline.capturas(p.l, p.c, visitadasOnline).length > 0;
+            soprarOnline = podiaContinuar ? [p] : [];
+        } else {
+            soprarOnline = tabOnline.podemCapturar(cor).map(q => igual(q, selOnline) ? p : q);
+        }
+        tabOnline = tabuleiroOnline(pieces);
+        selOnline = null;
+        visitadasOnline = null;
+    } else if (tabOnline.casas[p.l][p.c] === null) {
+        // salto de uma captura: a peça capturada está a meio caminho
+        const meio = { l: (selOnline.l + p.l) / 2, c: (selOnline.c + p.c) / 2 };
+        tabOnline.aplicar({ de: selOnline, para: p, capturada: meio });
+        visitadasOnline = (visitadasOnline || [selOnline]).concat([p]);
+        selOnline = p;
+        soprarOnline = [];
+    } else if (tabOnline.casas[p.l][p.c] === cor) {
+        selOnline = igual(p, selOnline) ? null : p;
+    } else {
+        tabOnline.casas[p.l][p.c] = null; // soprou esta peça
+        soprarOnline = [];
+    }
+}
+
+// Desenha o tabOnline e escreve a mensagem. As marcas (destinos, capturas e sopro) só aparecem na vez do utilizador
+function mostrarOnline() {
+    const minhaVez = vez === utilizador;
+    const cor = utilizador === inicial ? BRANCO : PRETO;
+    const destinos = minhaVez && selOnline ? tabOnline.passos(selOnline, visitadasOnline) : [];
+    const capturaveis = minhaVez ? tabOnline.capturaveis(cor, selOnline, visitadasOnline) : [];
+    desenhar(tabOnline, selOnline, destinos, minhaVez ? soprarOnline : [], capturaveis, classesOnline());
 
     // quem tem a vez e não joga em 2 minutos perde: o servidor faz um leave automático e manda o winner
-    let texto = vez === utilizador ? 'É a sua vez (tem 2 minutos para jogar).' : 'Vez de ' + vez + '.';
-    texto += ' As suas peças são as ' + CORES[minhaCor] + '.';
+    let texto = 'Vez de ' + vez + '.';
+    if (minhaVez) {
+        texto = 'É a sua vez (tem 2 minutos para jogar): escolha uma peça.';
+        if (soprarOnline.length > 0) {
+            texto = 'É a sua vez (tem 2 minutos para jogar). Pode soprar uma peça do adversário '
+                + '(contorno vermelho tracejado) ou jogar normalmente.';
+        }
+        if (selOnline) texto = 'Escolha o destino (a verde).';
+        if (visitadasOnline) texto = 'Captura: clique no próximo salto, ou na própria peça para terminar a jogada.';
+    }
+    texto += ' As suas peças são as ' + CORES[jogadores[utilizador]] + '.';
     // com os dois nicks no acceptedDraw o jogo acaba logo, por isso aqui há no máximo um
     const adversarioPropos = propostas.length > 0 && !propostas.includes(utilizador);
     if (adversarioPropos) texto += ' O adversário propôs empate.';
@@ -678,7 +754,11 @@ function terminarOnline(vencedor) {
     fonte.close();
     fonte = null;
     idJogo = null;
-    pecas = null;
+    if (tabOnline) desenhar(tabOnline, null, [], [], [], classesOnline()); // último tabuleiro, sem marcas
+    tabOnline = null;
+    selOnline = null;
+    visitadasOnline = null;
+    soprarOnline = [];
     propostas = [];
     $('btn-iniciar').disabled = false;
     $('btn-empate').disabled = true;
@@ -703,7 +783,8 @@ function erroUpdate() {
 // Jogo online: cada clique numa casa é um notify, e é o servidor que aplica as regras.
 // Uma jogada é: peça a soprar (opcional), peça a mover, destino, outros saltos e a última casa outra vez
 function clicarOnline(l, c) {
-    if (!pecas) return aviso('Espere que apareça um adversário.');
+    if (!tabOnline) return aviso('Espere que apareça um adversário.');
+    if (vez !== utilizador) return aviso('Espere pela jogada do adversário.');
     pedido('notify', { nick: utilizador, password: senha, game: idJogo, position: { row: l, column: c } })
         .then(dados => aviso(dados.error || ''))
         .catch(() => aviso('Não foi possível contactar o servidor.'));

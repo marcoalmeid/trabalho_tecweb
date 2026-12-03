@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<!--
+Fonte do PDF resumo_3a_fase.pdf (na raiz do projeto). Para gerar o PDF, a partir da raiz:
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --no-pdf-header-footer \
+    --print-to-pdf=resumo_3a_fase.pdf "file://$PWD/documentacao/resumo_3a_fase.html"
+-->
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Alquerque: 3.ª fase</title>
+<style>
+    @page {
+        size: A4;
+        margin: 15mm 16mm 16mm;
+        @bottom-left { content: "Alquerque · resumo da 3.ª fase"; font: 8pt "Helvetica Neue", Arial, sans-serif; color: #8c959f; }
+        @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Helvetica Neue", Arial, sans-serif; color: #8c959f; }
+    }
+    body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9.6pt; line-height: 1.4; color: #1f2328; margin: 0; }
+    .selo { display: inline-block; background: #2f6fde; color: #fff; font-size: 7.5pt; font-weight: bold; letter-spacing: .06em; padding: 3px 7px; border-radius: 4px; }
+    h1 { font-size: 24pt; margin: 8px 0 4px; }
+    .subtitulo { color: #57606a; font-size: 10pt; margin: 0 0 14px; }
+    hr { border: 0; border-top: 2.5px solid #1f2328; margin: 0 0 6px; }
+    h2 { font-size: 14pt; margin: 18px 0 8px; break-after: avoid; }
+    h2 .n { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: #1f2328; color: #fff; border-radius: 4px; font-size: 9pt; padding: 0 2px; margin-right: 6px; vertical-align: 2px; }
+    h3 { font-size: 10.5pt; margin: 12px 0 6px; break-after: avoid; }
+    p { margin: 4px 0; }
+    ul, ol { margin: 4px 0; padding-left: 18px; }
+    li { margin: 2px 0; }
+    code { font-family: Menlo, Consolas, monospace; font-size: 8.2pt; background: #eef1f4; padding: 1px 4px; border-radius: 3px; }
+    pre { font-family: Menlo, Consolas, monospace; font-size: 8pt; line-height: 1.45; background: #161b22; color: #e6edf3; padding: 9px 12px; border-radius: 6px; margin: 6px 0 10px; white-space: pre-wrap; break-inside: avoid; }
+    pre .s { color: #f0c674; }
+    pre .c { color: #8b949e; }
+    .cartoes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+    .cartao { border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 10px; background: #f6f8fa; break-inside: avoid; }
+    .rotulo { font-size: 7pt; font-weight: bold; letter-spacing: .06em; color: #57606a; text-transform: uppercase; }
+    .valor { font-size: 12.5pt; font-weight: bold; margin: 2px 0 1px; }
+    .cartao .texto { font-size: 8.5pt; color: #57606a; }
+    .aviso { background: #fff8e6; border-left: 4px solid #f0a020; padding: 7px 12px; margin: 8px 0; border-radius: 0 4px 4px 0; break-inside: avoid; }
+    .nota { background: #eef4ff; border-left: 4px solid #2f6fde; padding: 7px 12px; margin: 8px 0; border-radius: 0 4px 4px 0; break-inside: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.8pt; }
+    th { background: #161b22; color: #fff; text-align: left; padding: 5px 8px; }
+    td { padding: 4px 8px; border-bottom: 1px solid #d8dee4; vertical-align: top; }
+    tr { break-inside: avoid; }
+    td:first-child { font-weight: bold; }
+    th code { background: #30363d; color: #fff; }
+    .inteiro { white-space: nowrap; }
+    .metodo { font-size: 7pt; font-weight: bold; padding: 1px 5px; border-radius: 3px; }
+    .post { background: #dbe8ff; color: #1d4fb8; }
+    .get { background: #dcf5e3; color: #1a7f37; }
+    .mantem { font-size: 7pt; font-weight: bold; padding: 1px 5px; border-radius: 3px; background: #dcf5e3; color: #1a7f37; white-space: nowrap; }
+    .passa { font-size: 7pt; font-weight: bold; padding: 1px 5px; border-radius: 3px; background: #ffe1df; color: #c0392b; white-space: nowrap; }
+    .cinza { color: #57606a; }
+    .esquema { margin: 6px 0 4px; break-inside: avoid; }
+    .verificar { columns: 2; column-gap: 28px; list-style: none; padding: 0; margin: 6px 0; }
+    .verificar li { break-inside: avoid; padding-left: 22px; position: relative; margin: 0 0 6px; }
+    .verificar li::before { content: ""; position: absolute; left: 0; top: 2px; width: 11px; height: 11px; border: 1.3px solid #57606a; border-radius: 3px; }
+    .fontes { font-size: 7.8pt; color: #57606a; margin-top: 14px; }
+    .junto { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<span class="selo">TECNOLOGIAS WEB 2026/27</span>
+<h1>Alquerque: 3.ª fase</h1>
+<p class="subtitulo">Resumo do enunciado publicado no site da cadeira, consultado a 03/12/2026. O servidor do jogo em Node.js, que substitui o servidor do professor usado na 2.ª fase.</p>
+<hr>
+
+
+<h2><span class="n">1</span>Em resumo</h2>
+<div class="cartoes">
+    <div class="cartao">
+        <div class="rotulo">Prazo</div>
+        <div class="valor">Sexta, 11 dez 2026</div>
+        <div class="texto">Tolerância até segunda, 14 dez, às 10:00. É o mesmo prazo da 2.ª fase e a semana do 2.º teste.</div>
+    </div>
+    <div class="cartao">
+        <div class="rotulo">Peso na nota</div>
+        <div class="valor">Dentro dos 5 valores</div>
+        <div class="texto">A 3.ª fase conta na 2.ª entrega, que vale 5 valores. O site não diz quanto vale cada fase.</div>
+    </div>
+    <div class="cartao">
+        <div class="rotulo">Apresentação</div>
+        <div class="valor">Semana seguinte</div>
+        <div class="texto">Marcar no calendário partilhado: número do grupo e modo (presencial ou remoto).</div>
+    </div>
+    <div class="cartao">
+        <div class="rotulo">Tecnologia</div>
+        <div class="valor">Node.js, sem frameworks</div>
+        <div class="texto">Módulos internos <code>http</code>, <code>url</code>, <code>fs</code> e <code>crypto</code>, como nos exemplos das aulas.</div>
+    </div>
+    <div class="cartao">
+        <div class="rotulo">Onde publicar</div>
+        <div class="valor">Porta 8115</div>
+        <div class="texto">No <code>twserver-be</code>. Porta 81XX, com XX o número do grupo (15, confirmado na lista de grupos).</div>
+    </div>
+    <div class="cartao">
+        <div class="rotulo">Mínimo</div>
+        <div class="valor">register + ranking</div>
+        <div class="texto">Só com estes dois tem-se um pouco menos de 50%. Os outros pedidos são valorização.</div>
+    </div>
+</div>
+
+<div class="aviso"><b>Fase ou entrega?</b> A página da 3.ª fase fala em «terceira entrega», mas a página do Trabalho diz que a 3.ª fase é «parte da 2.ª entrega» e a Avaliação só tem duas entregas. Ou seja: um só ZIP, até 11/12, com o cliente da 2.ª fase e o servidor da 3.ª fase.</div>
+
+
+<h2><span class="n">2</span>O que o servidor tem de fazer</h2>
+<p>O objetivo é escrever em Node o nosso próprio servidor do jogo, a replicar e a substituir o <code>twserver</code> da 2.ª fase.</p>
+<table>
+    <thead><tr><th style="width: 22%">Tema</th><th>O que o enunciado pede</th></tr></thead>
+    <tr><td>Pedidos</td><td>Os mesmos da 2.ª fase (<code>register</code>, <code>join</code>, <code>leave</code>, <code>draw</code>, <code>notify</code>, <code>update</code>, <code>ranking</code>), com os mesmos parâmetros.</td></tr>
+    <tr><td>Respostas</td><td>Os mesmos objetos JSON da 2.ª fase, com o código de estado certo: 200, 400, 401 ou 404.</td></tr>
+    <tr><td>Validação</td><td>Verificar que vêm todos os parâmetros de cada pedido, com os tipos e nos intervalos indicados na 2.ª fase.</td></tr>
+    <tr><td>Estruturação</td><td>Vários módulos. O principal chama-se <code>index.js</code>: carrega os outros, define a função que trata os pedidos e põe o servidor à escuta.</td></tr>
+    <tr><td>Persistência</td><td>Os dados guardam-se em ficheiros, serializados em JSON, com o módulo <code>fs</code>.</td></tr>
+    <tr><td>Hash e cifras</td><td>O <code>game</code> é um hash MD5 de dados do jogo, incluindo o tempo. As senhas são cifradas com <code>crypto</code> antes de serem guardadas.</td></tr>
+    <tr><td>Publicação</td><td>Pode desenvolver-se em casa, mas as versões estáveis ficam no <code>twserver-be</code>, na porta 8115.</td></tr>
+    <tr><td>Cliente</td><td>O <code>jogo.js</code> da 2.ª fase passa a falar com o servidor do grupo, e não com o do professor.</td></tr>
+</table>
+
+
+<h2><span class="n">3</span>Mínimo e valorização</h2>
+<table>
+    <thead><tr><th style="width: 22%">Nível</th><th style="width: 46%">O que fazer</th><th>Quanto vale</th></tr></thead>
+    <tr><td>Mínimo</td><td><code>register</code> e <code>ranking</code></td><td>Um pouco menos de 50%</td></tr>
+    <tr><td>Valorização</td><td><code>join</code>, <code>leave</code>, <code>notify</code> e <code>update</code>, só depois dos dois anteriores</td><td>Notas mais altas</td></tr>
+    <tr><td>Particularmente valorizado</td><td>O servidor Node instalado no <code>twserver</code> serve também os ficheiros estáticos do cliente: HTML, CSS e JS</td><td>Integração com o trabalho anterior</td></tr>
+</table>
+<div class="nota">O <code>draw</code> não aparece na lista da valorização, mas é um dos pedidos da 2.ª fase que o servidor tem de replicar, e o nosso cliente usa-o. Convém fazê-lo junto com o <code>leave</code>.</div>
+
+
+<h2><span class="n">4</span>Os pedidos, vistos do servidor</h2>
+<p>Tudo é <code>POST</code> com um objeto JSON no corpo, menos o <code>update</code>, que é um <code>GET</code> com os parâmetros no URL e fica aberto (Server-Sent Events).</p>
+<table>
+    <thead><tr><th style="width: 11%">Pedido</th><th style="width: 8%">Método</th><th style="width: 20%">Recebe</th><th>O servidor faz</th><th style="width: 14%">Responde</th></tr></thead>
+    <tr><td><code>register</code></td><td><span class="metodo post">POST</span></td><td><code>nick</code>, <code>password</code></td><td>Nick novo: guarda-o com a senha cifrada. Nick que já existe: compara a senha. Serve também para o login.</td><td><code>{}</code></td></tr>
+    <tr><td><code>join</code></td><td><span class="metodo post">POST</span></td><td><code>group</code>, <code>nick</code>, <code>password</code></td><td>Autentica. Se alguém do mesmo grupo está à espera, junta os dois e começa o jogo. Senão, cria um jogo novo e fica à espera.</td><td><code>{ game }</code></td></tr>
+    <tr><td><code>update</code></td><td><span class="metodo get">GET</span></td><td><code>nick</code>, <code>game</code> (no URL)</td><td>Guarda a ligação do jogador e, a partir daí, envia-lhe um evento por cada mudança no jogo.</td><td>Eventos com JSON</td></tr>
+    <tr><td><code>notify</code></td><td><span class="metodo post">POST</span></td><td><code>nick</code>, <code>password</code>, <code>game</code>, <code>position</code></td><td>Verifica a vez e as regras, aplica o passo e avisa os dois jogadores.</td><td><code>{}</code></td></tr>
+    <tr><td><code>draw</code></td><td><span class="metodo post">POST</span></td><td><code>nick</code>, <code>password</code>, <code>game</code></td><td>Junta o nick ao <code>acceptedDraw</code>. Com os dois, o jogo acaba empatado. Aceita-se fora da vez.</td><td><code>{}</code></td></tr>
+    <tr><td><code>leave</code></td><td><span class="metodo post">POST</span></td><td><code>nick</code>, <code>password</code>, <code>game</code></td><td>Na espera: acaba sem vencedor. Com o jogo a decorrer: ganha o adversário.</td><td><code>{}</code></td></tr>
+    <tr><td><code>ranking</code></td><td><span class="metodo post">POST</span></td><td><code>group</code></td><td>Lê a tabela do grupo e devolve os 10 melhores, por vitórias decrescentes.</td><td><code class="inteiro">{ ranking }</code></td></tr>
+</table>
+
+<h3>Sequência de um jogo, do lado do servidor</h3>
+<table>
+    <thead><tr><th style="width: 4%">#</th><th style="width: 22%">Chega ao servidor</th><th>O servidor faz</th><th style="width: 24%">Envia</th></tr></thead>
+    <tr><td>1</td><td><code>register</code> de A</td><td>Guarda A com a senha cifrada, ou confirma a senha</td><td><code>{}</code>, ou erro</td></tr>
+    <tr><td>2</td><td><code>join</code> de A, grupo 15</td><td>Não há ninguém à espera no grupo: cria o jogo e o seu <code>game</code> (MD5 com o tempo)</td><td><code>{"game": "fa93b40..."}</code></td></tr>
+    <tr><td>3</td><td><code>GET update</code> de A</td><td>Guarda a ligação no jogo. Ainda não envia nada</td><td class="cinza">a ligação fica aberta</td></tr>
+    <tr><td>4</td><td><code>join</code> de B, grupo 15</td><td>Junta B ao jogo de A. Prepara <code>pieces</code>, <code>initial</code>, <code>turn</code> e <code>players</code> e arranca o temporizador de 2 minutos</td><td>O mesmo <code>game</code> a B, e o primeiro update a quem já está ligado</td></tr>
+    <tr><td>5</td><td><code>GET update</code> de B</td><td>Guarda a ligação e envia logo o estado atual (sugestão nossa, ver abaixo)</td><td>Primeiro update a B</td></tr>
+    <tr><td>6</td><td><code>notify</code> de quem tem a vez</td><td>Valida o passo, atualiza <code>selected</code>, <code>pieces</code> e <code>turn</code>. Se a vez mudou, reinicia o temporizador</td><td><code>{}</code> ao pedido e um update aos dois</td></tr>
+    <tr><td>7</td><td>Fim do jogo</td><td>Atualiza e grava o ranking, para o temporizador e fecha as ligações</td><td>Update com <code>winner</code></td></tr>
+</table>
+<p class="cinza">O passo 5 não está no enunciado. O segundo jogador só abre o <code>update</code> depois de receber a resposta ao <code>join</code>, ou seja, depois do emparelhamento. Se o servidor não lhe enviar o estado nessa altura, ele nunca recebe o início do jogo. Nos exemplos, quem faz o primeiro <code>join</code> é o jogador inicial e fica com <code>Blue</code>.</p>
+
+
+<h2><span class="n">5</span>Validação, códigos de estado e cabeçalhos</h2>
+<table>
+    <thead><tr><th style="width: 8%">Código</th><th style="width: 42%">Quando</th><th>Mensagens do <code>twserver</code> (confirmadas a 03/12)</th></tr></thead>
+    <tr><td>200</td><td>Pedido bem sucedido</td><td><code>{}</code>, ou os dados pedidos</td></tr>
+    <tr><td>400</td><td>Erro no pedido: falta um parâmetro, tipo ou valor errado, JSON mal formado, jogo que não existe, jogada fora da vez ou contra as regras</td><td><code>"nick is undefined"</code>, <code>"password is undefined"</code>, <code>"nick is not a valid string"</code>, <code>"Invalid group 'abc'"</code>, <code>"Invalid game reference"</code>, <code>"Error parsing JSON request: ..."</code></td></tr>
+    <tr><td>401</td><td>Pedido não autorizado: o par nick e senha não corresponde a um jogador registado</td><td><code>"User registered with a different password"</code></td></tr>
+    <tr><td>404</td><td>Pedido desconhecido</td><td><code>"Unknown POST request"</code></td></tr>
+</table>
+<p>Em todos os erros, o corpo é um objeto JSON com a propriedade <code>error</code>. As mensagens da 2.ª fase para o <code>notify</code> também servem: <code>"not your turn to play"</code>, <code>"final position already occupied"</code>, <code>"position is missing column"</code>, <code>"row position is negative"</code>.</p>
+
+<h3>O que validar em cada parâmetro</h3>
+<table>
+    <thead><tr><th style="width: 16%">Parâmetro</th><th style="width: 34%">Tem de ser</th><th>Pedidos</th></tr></thead>
+    <tr><td><code>nick</code></td><td>string</td><td>todos menos o <code>ranking</code></td></tr>
+    <tr><td><code>password</code></td><td>string</td><td>todos menos o <code>update</code> e o <code>ranking</code></td></tr>
+    <tr><td><code>group</code></td><td>inteiro positivo</td><td><code>join</code>, <code>ranking</code></td></tr>
+    <tr><td><code>game</code></td><td>string de um jogo que existe</td><td><code>leave</code>, <code>draw</code>, <code>notify</code>, <code>update</code></td></tr>
+    <tr><td><code>position</code></td><td>objeto com <code>row</code> e <code>column</code>, inteiros de 0 a 4</td><td><code>notify</code></td></tr>
+</table>
+
+<h3>Cabeçalhos das respostas</h3>
+<p>O <code>twserver</code> responde com <code>Content-Type: application/json</code>, <code>Cache-Control: no-cache</code> e <code>Access-Control-Allow-Origin: *</code>, os mesmos do exemplo do contador nas aulas. Sem o último, o navegador bloqueia as respostas a páginas de outra origem. O <code>update</code> usa <code>Content-Type: text/event-stream</code> e <code>Connection: keep-alive</code>. Como o <code>jogo.js</code> não põe <code>Content-Type</code> no <code>fetch</code>, o navegador não faz <code>OPTIONS</code> antes dos <code>POST</code>.</p>
+
+
+<h2><span class="n">6</span>O <code>update</code> com Server-Sent Events</h2>
+<ul>
+    <li>Chega como <code>GET /update?nick=...&amp;game=...</code>. Os parâmetros obtêm-se com <code>url.parse(request.url, true).query</code>.</li>
+    <li>Se o jogo não existir, responde-se como nos outros erros: 400 e <code>{"error": "Invalid game reference"}</code>.</li>
+    <li>Se existir, escrevem-se os cabeçalhos de SSE e não se chama <code>response.end()</code>. O objeto <code>response</code> fica guardado no jogo, para se escrever nele mais tarde.</li>
+    <li>Cada evento é uma linha <code>data:</code> com o JSON, terminada por duas mudanças de linha (<code>\n\n</code>).</li>
+    <li>Quando o cliente fecha o <code>EventSource</code>, o <code>request</code> recebe o evento <code>close</code> e a ligação deixa de ser usada. No fim do jogo, depois do update com <code>winner</code>, o servidor pode fechar as ligações com <code>response.end()</code>.</li>
+</ul>
+<pre><span class="c">// como no exemplo do contador (Teóricas › Servidor › Node › Exemplos)</span>
+response.writeHead(200, { <span class="s">'Content-Type'</span>: <span class="s">'text/event-stream'</span>, <span class="s">'Cache-Control'</span>: <span class="s">'no-cache'</span>,
+                          <span class="s">'Access-Control-Allow-Origin'</span>: <span class="s">'*'</span>, <span class="s">'Connection'</span>: <span class="s">'keep-alive'</span> });
+jogo.ligacoes.push(response);
+request.on(<span class="s">'close'</span>, () =&gt; jogo.ligacoes.splice(jogo.ligacoes.indexOf(response), 1));
+
+function enviar(jogo, dados) {
+    for (const ligacao of jogo.ligacoes)
+        ligacao.write(<span class="s">'data: '</span> + JSON.stringify(dados) + <span class="s">'\n\n'</span>);
+}</pre>
+
+
+<h2><span class="n">7</span>O <code>notify</code> e as regras do jogo</h2>
+<p>Na 2.ª fase era o <code>twserver</code> que verificava as jogadas. Agora é o nosso servidor. Cada casa clicada chega num <code>notify</code> próprio, e o servidor tem de saber em que ponto da jogada o jogador está:</p>
+<table>
+    <thead><tr><th style="width: 4%">#</th><th style="width: 20%">O jogador envia</th><th>O servidor verifica</th><th style="width: 22%">Depois</th></tr></thead>
+    <tr><td>1</td><td>Peça do adversário a soprar (opcional)</td><td>Só no início da jogada, e só se essa peça podia ter capturado na jogada anterior (ou parou uma captura múltipla a meio). Só uma peça por jogada</td><td><span class="mantem">mantém a vez</span></td></tr>
+    <tr><td>2</td><td>Peça própria</td><td>É uma peça do jogador. Se a mesma peça voltar a chegar, anula a escolha e o <code>selected</code> fica vazio</td><td><span class="mantem">mantém a vez</span></td></tr>
+    <tr><td>3</td><td>Casa livre de destino</td><td>Movimento: adjacente, ligado por uma linha e sem recuar (na última fila só na horizontal). Captura: salto sobre uma peça do adversário, em qualquer direção com linha</td><td>Movimento: <span class="passa">a vez passa</span><br>Captura: <span class="mantem">mantém a vez</span></td></tr>
+    <tr><td>4</td><td>Outra casa livre</td><td>Novo salto da mesma peça, sem passar duas vezes na mesma casa nem capturar duas vezes a mesma peça</td><td><span class="mantem">mantém a vez</span></td></tr>
+    <tr><td>5</td><td>A última casa outra vez</td><td>Termina a captura</td><td><span class="passa">a vez passa</span></td></tr>
+</table>
+<ul>
+    <li>O tabuleiro só muda quando a jogada acaba: no passo 3, se for um movimento simples, ou no passo 5, depois de capturas (é aí que saem as peças capturadas e a soprada). Até lá, cada update só traz o <code>selected</code>.</li>
+    <li>Pelas regras, a captura é obrigatória mas «sujeita a sopro»: quem não captura pode jogar na mesma, e o castigo é o adversário poder soprar. Por isso o servidor guarda, no fim de cada jogada, que peças podiam ter capturado.</li>
+    <li>Depois de cada jogada vê-se se o adversário ainda tem peças e jogadas. Se não tiver, perde.</li>
+    <li>As regras já estão no <code>jogo.js</code>: a classe <code>Tabuleiro</code> (<code>movimentos</code>, <code>capturas</code>, <code>sequencias</code>, <code>podemCapturar</code>) não usa a DOM e pode passar para um módulo do servidor. O jogador inicial faz o papel das brancas (começa na linha 4 e sobe). Na entrada e na saída troca-se <code>{ l, c }</code> por <code>{ row, column }</code>.</li>
+</ul>
+<p><b>Estado de cada jogo no servidor:</b> grupo, jogadores e cores (<code>players</code>), <code>initial</code>, <code>turn</code>, <code>pieces</code>, as casas da jogada em curso (<code>selected</code>), a peça a soprar, as peças que podem ser sopradas, <code>acceptedDraw</code>, o temporizador e as ligações do <code>update</code>.</p>
+
+
+<h2><span class="n">8</span>Fim do jogo e classificações</h2>
+<table>
+    <thead><tr><th style="width: 16%">Como acaba</th><th>O servidor faz</th><th style="width: 30%">No ranking</th></tr></thead>
+    <tr><td>Vitória</td><td>Depois de uma jogada, o adversário fica sem peças ou sem jogadas. Update com <code>winner</code> e <code>pieces</code></td><td>+1 jogo aos dois, +1 vitória ao vencedor</td></tr>
+    <tr><td>Desistência</td><td><code>leave</code> com o jogo a decorrer. Update <code>{"winner": "adversário"}</code></td><td>Como a vitória</td></tr>
+    <tr><td>Saída na espera</td><td><code>leave</code> antes de haver adversário. Update <code>{"winner": null}</code></td><td>Não conta</td></tr>
+    <tr><td>Tempo esgotado</td><td>Um <code>setTimeout</code> de 2 minutos, reiniciado sempre que a vez muda. Se disparar, faz um <code>leave</code> automático de quem tem a vez</td><td>Como a vitória</td></tr>
+    <tr><td>Empate</td><td><code>draw</code> dos dois, mesmo fora da vez. Depois do primeiro, update com <code>acceptedDraw</code>. Depois do segundo, <code>acceptedDraw</code> com os dois e <code>"winner": null</code></td><td>+1 jogo aos dois (decisão nossa)</td></tr>
+</table>
+<p>Em todos os casos, no fim: <code>clearTimeout</code>, gravar o ranking no ficheiro e fechar as ligações do jogo. O <code>ranking</code> devolve <code>{"ranking": [{"nick": "...", "games": 2, "victories": 1}, ...]}</code>, no máximo 10 jogadores, por vitórias decrescentes e com uma tabela por grupo. Segundo o FAQ, o conteúdo da tabela é livre, desde que seja coerente com o jogo.</p>
+
+
+<h2><span class="n">9</span>Persistência, hash e cifras</h2>
+<ul>
+    <li><b>O que guardar:</b> os utilizadores (nick e senha cifrada) e as classificações de cada grupo, em ficheiros JSON. Os jogos a decorrer podem ficar só em memória, porque acabam em 2 minutos se ninguém jogar (interpretação nossa).</li>
+    <li><b>Quando:</b> ler os ficheiros quando o servidor arranca (se ainda não existirem, começa-se vazio) e gravar com <code>fs.writeFile</code> depois de cada alteração.</li>
+    <li><b>game:</b> MD5 de dados que caracterizem o jogo, incluindo o tempo, em hexadecimal.</li>
+    <li><b>Senhas:</b> nunca se guardam como vêm. Guarda-se o hash e, no <code>register</code> e na autenticação, compara-se o hash da senha recebida com o guardado.</li>
+</ul>
+<pre>const crypto = require(<span class="s">'crypto'</span>);
+const fs = require(<span class="s">'fs'</span>);
+
+function hash(valor) {
+    return crypto.createHash(<span class="s">'md5'</span>).update(valor).digest(<span class="s">'hex'</span>);   <span class="c">// código do enunciado</span>
+}
+
+const game = hash(nick + grupo + Date.now());
+utilizadores[nick] = hash(password);
+fs.writeFile(<span class="s">'utilizadores.json'</span>, JSON.stringify(utilizadores), erro =&gt; { <span class="c">/* ... */</span> });</pre>
+
+
+<h2><span class="n">10</span>Estrutura e código</h2>
+<p>Só o nome <code>index.js</code> é obrigatório. Uma divisão possível (sugestão nossa):</p>
+<table>
+    <thead><tr><th style="width: 22%">Ficheiro</th><th>Para que serve</th></tr></thead>
+    <tr><td><code>index.js</code></td><td>Cria o servidor, lê cada pedido e chama a função certa. Põe o servidor à escuta na porta 8115.</td></tr>
+    <tr><td><code>utilizadores.js</code></td><td><code>register</code>, autenticação dos outros pedidos e o ficheiro dos utilizadores.</td></tr>
+    <tr><td><code>partidas.js</code></td><td><code>join</code>, <code>leave</code>, <code>draw</code>, <code>notify</code>, <code>update</code> e o temporizador.</td></tr>
+    <tr><td><code>regras.js</code></td><td>A classe <code>Tabuleiro</code>, trazida do <code>jogo.js</code>.</td></tr>
+    <tr><td><code>classificacoes.js</code></td><td><code>ranking</code> e o ficheiro das classificações.</td></tr>
+</table>
+<p>Os módulos vão para a raiz do ZIP, ao lado do cliente, por isso não podem chamar-se <code>jogo.js</code>. Partilham funções com <code>module.exports</code> e <code>require</code>, como nas aulas.</p>
+
+<h3>Em código, fica mais ou menos assim</h3>
+<pre><span class="c">// ilustração, baseada nos exemplos do contador e do servidor estático das aulas</span>
+const http = require(<span class="s">'http'</span>);
+const url = require(<span class="s">'url'</span>);
+const utilizadores = require(<span class="s">'./utilizadores.js'</span>);
+const classificacoes = require(<span class="s">'./classificacoes.js'</span>);
+const partidas = require(<span class="s">'./partidas.js'</span>);
+
+const CABECALHOS = { <span class="s">'Content-Type'</span>: <span class="s">'application/json'</span>, <span class="s">'Cache-Control'</span>: <span class="s">'no-cache'</span>,
+                     <span class="s">'Access-Control-Allow-Origin'</span>: <span class="s">'*'</span> };
+
+function responder(response, estado, objeto) {
+    response.writeHead(estado, CABECALHOS);
+    response.end(JSON.stringify(objeto));
+}
+
+http.createServer((request, response) =&gt; {
+    const partes = url.parse(request.url, true);
+    if (request.method === <span class="s">'GET'</span>) {
+        if (partes.pathname === <span class="s">'/update'</span>) return partidas.update(partes.query, request, response);
+        return responder(response, 404, { error: <span class="s">'Unknown GET request'</span> });  <span class="c">// ou estáticos</span>
+    }
+    let corpo = <span class="s">''</span>;
+    request.on(<span class="s">'data'</span>, bocado =&gt; corpo += bocado);
+    request.on(<span class="s">'end'</span>, () =&gt; {
+        let dados;
+        try { dados = JSON.parse(corpo); }
+        catch (erro) { return responder(response, 400, { error: <span class="s">'Invalid JSON'</span> }); }
+        switch (partes.pathname) {
+            case <span class="s">'/register'</span>: return utilizadores.register(dados, response);
+            case <span class="s">'/ranking'</span>: return classificacoes.ranking(dados, response);
+            <span class="c">// ... join, leave, draw e notify, no partidas.js</span>
+            default: return responder(response, 404, { error: <span class="s">'Unknown POST request'</span> });
+        }
+    });
+}).listen(8115);</pre>
+
+<h3>Servir os ficheiros estáticos (valorização)</h3>
+<p>Os <code>GET</code> que não são <code>/update</code> leem o ficheiro pedido com <code>fs.readFile</code> e respondem com o <code>Content-Type</code> da extensão (<code>text/html</code>, <code>text/css</code>, <code>application/javascript</code>), ou 404 se não existir. É o exemplo do servidor estático das aulas, que usa <code>path.normalize</code> para não deixar sair da pasta. Cuidado para não servir os ficheiros JSON com as senhas nem o código do servidor.</p>
+
+
+<h2><span class="n">11</span>Publicar no <code>twserver</code></h2>
+<div class="esquema">
+<svg width="100%" viewBox="0 0 730 190" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif">
+    <defs>
+        <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+    </defs>
+    <rect x="1" y="10" width="140" height="58" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="71" y="34" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2328">Navegador</text>
+    <text x="71" y="52" text-anchor="middle" font-size="9" fill="#57606a">index.html, jogo.js</text>
+
+    <rect x="180" y="10" width="200" height="58" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="280" y="30" text-anchor="middle" font-size="10" font-weight="bold" fill="#1f2328">twserver.alunos.dcc.fc.up.pt</text>
+    <text x="280" y="46" text-anchor="middle" font-size="9" fill="#57606a">/grupo15/ (qualquer rede)</text>
+    <text x="280" y="60" text-anchor="middle" font-size="9" fill="#57606a">:8115/ (fora da Eduroam)</text>
+
+    <rect x="420" y="10" width="160" height="58" rx="6" fill="#eef4ff" stroke="#2f6fde" stroke-width="1.5"/>
+    <text x="500" y="34" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2328">twserver-be</text>
+    <text x="500" y="52" text-anchor="middle" font-size="9" fill="#57606a">node index.js, porta 8115</text>
+
+    <rect x="619" y="10" width="110" height="58" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="674" y="34" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2328">Ficheiros JSON</text>
+    <text x="674" y="52" text-anchor="middle" font-size="9" fill="#57606a">utilizadores, ranking</text>
+
+    <line x1="141" y1="39" x2="178" y2="39" stroke="#57606a" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="160" y="32" text-anchor="middle" font-size="8" fill="#57606a">HTTP</text>
+    <line x1="380" y1="39" x2="418" y2="39" stroke="#57606a" stroke-width="1.3" marker-end="url(#seta)"/>
+    <line x1="580" y1="39" x2="617" y2="39" stroke="#57606a" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="599" y="32" text-anchor="middle" font-size="8" fill="#57606a">fs</text>
+
+    <rect x="1" y="118" width="140" height="58" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="71" y="142" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2328">O vosso computador</text>
+    <text x="71" y="160" text-anchor="middle" font-size="9" fill="#57606a">ssh e scp com -J</text>
+
+    <rect x="180" y="118" width="200" height="58" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="280" y="142" text-anchor="middle" font-size="10" font-weight="bold" fill="#1f2328">ssh.alunos.dcc.fc.up.pt</text>
+    <text x="280" y="160" text-anchor="middle" font-size="9" fill="#57606a">jump server (LDAP do LabCC)</text>
+
+    <line x1="141" y1="147" x2="178" y2="147" stroke="#57606a" stroke-width="1.3" marker-end="url(#seta)"/>
+    <polyline points="380,147 500,147 500,70" fill="none" stroke="#57606a" stroke-width="1.3" marker-end="url(#seta)"/>
+    <text x="440" y="140" text-anchor="middle" font-size="8" fill="#57606a">ssh / scp</text>
+</svg>
+</div>
+<table>
+    <thead><tr><th style="width: 16%">Passo</th><th>Comando (com o login de cada um, <code>up999999999</code> no exemplo)</th></tr></thead>
+    <tr><td>Entrar</td><td><code>ssh -J up999999999@ssh.alunos.dcc.fc.up.pt up999999999@twserver-be</code></td></tr>
+    <tr><td>Copiar</td><td><code>scp -J up999999999@ssh.alunos.dcc.fc.up.pt * up999999999@twserver-be:pasta</code></td></tr>
+    <tr><td>Arrancar</td><td><code>node index.js</code>, dentro da pasta, no <code>twserver-be</code></td></tr>
+    <tr><td>Testar</td><td><code>curl -X POST 'http://twserver.alunos.dcc.fc.up.pt/grupo15/ranking' -d '{"group": 15}'</code></td></tr>
+</table>
+<ul>
+    <li>O <code>ssh</code> e o <code>scp</code> pedem a senha duas vezes: uma no <i>jump server</i> e outra no <code>twserver-be</code>. São as credenciais LDAP do LabCC.</li>
+    <li>A 03/12, os dois endereços do grupo 15 respondem <code>502 Bad Gateway</code>: o encaminhamento já existe, mas ainda não há servidor a correr.</li>
+    <li>Fica por saber: como deixar o <code>node</code> a correr depois de fechar o <code>ssh</code> (o enunciado não diz) e se o Node recebe os caminhos como <code>/register</code> ou como <code>/grupo15/register</code>. Um <code>console.log(request.url)</code> no primeiro teste tira a dúvida.</li>
+</ul>
+
+
+<h2><span class="n">12</span>Entrega e regras gerais</h2>
+<h3>O que leva o ZIP</h3>
+<ul>
+    <li>O <code>index.js</code> na raiz e os outros módulos do servidor.</li>
+    <li>O <code>index.html</code> (na raiz, fora de pastas), o CSS e o JS do cliente feitos na 2.ª fase.</li>
+    <li>O <code>jogo.js</code> configurado para o servidor do grupo. Hoje tem <code>SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/'</code> e passa a <code>'http://twserver.alunos.dcc.fc.up.pt/grupo15/'</code>, que funciona em qualquer rede. O <code>GRUPO = 15</code> fica igual.</li>
+    <li>Com tudo na raiz, <code>zip trabalho.zip index.html *.{css,js}</code> apanha também os módulos. Os ficheiros JSON com os dados não fazem falta.</li>
+    <li>Submissão no Mooshak, como na 1.ª entrega: aparece <b>Accepted</b> se o ZIP estiver bem. Só conta a última submissão.</li>
+    <li>O trabalho da 1.ª entrega não volta a ser avaliado.</li>
+</ul>
+<h3>Regras que continuam a valer</h3>
+<ul>
+    <li>Sem <i>frameworks</i>, nem de JavaScript nem de CSS (FAQ). No servidor, só os módulos do Node, sem Express.</li>
+    <li>Página única, HTML e CSS validados (erros de CSS são penalizados), grupos de até 3 alunos.</li>
+</ul>
+
+
+<h2><span class="n">13</span>Cuidado com o enunciado</h2>
+<ul>
+    <li>A página da 3.ª fase diz «terceira entrega», mas é parte da 2.ª entrega (ver secção 1).</li>
+    <li>O <code>draw</code> não aparece na lista da valorização (<code>join</code>, <code>leave</code>, <code>notify</code>, <code>update</code>), mas faz parte dos pedidos a replicar.</li>
+    <li>O enunciado pede 404 para pedidos desconhecidos. O <code>twserver</code> dá 404 a um <code>POST</code> desconhecido, mas 400 a um <code>GET</code> desconhecido (<code>"unknown GET request"</code>). Seguir o enunciado.</li>
+    <li>O <code>twserver</code> tem erros que não se devem copiar: um <code>draw</code> sem <code>game</code> devolve 500 (<code>"Cannot read properties of undefined"</code>), quando devia ser 400.</li>
+    <li>O <code>twserver</code> responde 401 com <code>"User registered with a different password"</code> mesmo quando o nick não está registado. O enunciado não diz o código do <code>register</code> com outra senha: 401 faz sentido, e o nosso cliente mostra o <code>error</code> com qualquer código.</li>
+    <li>O enunciado diz senhas «cifradas», mas o exemplo é um hash MD5, que não se pode desfazer. Para guardar senhas é isso que se quer.</li>
+    <li>No Node 24, o <code>url.parse</code> que se usa nas aulas mostra o aviso <code>DEP0169</code>, mas funciona. Também se pode usar <code>new URL(request.url, 'http://localhost')</code>.</li>
+    <li>As gralhas da 2.ª fase continuam lá (por exemplo, <code>column</code> descrito como «o número da linha» e o <code>game</code> na coluna do <code>leave</code>). Ver a secção 11 do resumo da 2.ª entrega.</li>
+</ul>
+
+
+<div class="junto">
+<h2><span class="n">14</span>Lista de verificação</h2>
+<ul class="verificar">
+    <li><code>index.js</code> e módulos, só com <code>http</code>, <code>url</code>, <code>fs</code> e <code>crypto</code></li>
+    <li><code>register</code> com a senha guardada em hash</li>
+    <li><code>ranking</code> por grupo, 10 melhores por vitórias</li>
+    <li>Validar os parâmetros e responder 400, 401 e 404</li>
+    <li>Utilizadores e classificações em JSON com <code>fs</code></li>
+    <li><code>join</code> a emparelhar por grupo, com o <code>game</code> em MD5</li>
+    <li><code>update</code> com Server-Sent Events</li>
+    <li><code>notify</code> com as regras: vez, sopro e capturas múltiplas</li>
+    <li><code>leave</code> e <code>draw</code></li>
+    <li>Timeout de 2 minutos com <code>leave</code> automático</li>
+    <li>Ranking atualizado no fim de cada jogo</li>
+    <li>Servir os ficheiros estáticos (valorização)</li>
+    <li>Publicar no <code>twserver-be</code>, porta 8115</li>
+    <li><code>jogo.js</code> a usar o servidor do grupo</li>
+    <li>ZIP com o servidor e o cliente aceite no Mooshak até 11/12</li>
+    <li>Marcar a apresentação</li>
+</ul>
+</div>
+
+<p class="fontes">Fontes: <code>dcc.fc.up.pt/~zp/SeWenta/TW-26-27/</code>, páginas Práticas › Trabalho (Terceira fase: pedidos, respostas, estruturação, persistência, hash e cifras, servidor, valorização e submissão; Segunda fase: pedidos, respostas e exemplos; Regras; Envio; Apresentação; Grupos; FAQ), Teóricas › Servidor › Node (módulos internos e exemplos do servidor estático e do contador), Geral › Avaliação e Geral › Calendário. As respostas e os cabeçalhos do <code>twserver</code> foram confirmados a 03/12/2026 com pedidos inválidos, que não criam dados.</p>
+
+</body>
+</html>
