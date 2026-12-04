@@ -1,13 +1,18 @@
 # Alquerque - Tecnologias Web 2026/27
 
-1.ª entrega do trabalho prático: jogo do Alquerque (5×5) contra o computador.
-Para jogar basta abrir o `index.html` no navegador.
+1.ª e 2.ª entregas do trabalho prático: jogo do Alquerque (5×5) contra o computador e contra outro jogador, com cliente web e servidor próprio em Node.js.
+Para arrancar o servidor localmente: `node index.js` (porta 8115).
 
 ## Ficheiros
 
 - `index.html`: página única com as áreas pedidas (logotipo, identificação, configuração, comandos, tabuleiro, mensagens, instruções e classificações)
 - `estilos.css`: formatação e posicionamento
-- `jogo.js`: código do jogo
+- `jogo.js`: código do cliente no navegador
+- `index.js`: servidor HTTP (porta 8115), encaminhamento e ficheiros estáticos
+- `utilizadores.js`: `register`, autenticação e persistência em `utilizadores.json`
+- `classificacoes.js`: `ranking` por grupo e persistência em `classificacoes.json`
+- `partidas.js`: `join`, `update` (SSE), `notify`, `draw`, `leave` e timeout de 2 minutos
+- `regras.js`: classe `Tabuleiro` usada pelo servidor para validar jogadas e sopro
 
 ## Código
 

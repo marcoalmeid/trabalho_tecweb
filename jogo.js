@@ -8,7 +8,7 @@ const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
 const ESPERA = 800; // ms entre passos do computador
 const DURACAO = 300; // ms que uma peça demora a deslizar na animação
 const COR_PECA = { branca: '#fbf7ef', preta: '#222', azul: '#2f6fde', vermelha: '#d33a2c' }; // as do CSS, para o Canvas
-const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/';
+const SERVIDOR = 'http://twserver.alunos.dcc.fc.up.pt/grupo15/';
 const GRUPO = 15; // número do grupo na pauta, para só emparelhar com jogadores do grupo
 const CORES = { Blue: 'azuis', Red: 'vermelhas' }; // cores das peças nos jogos online
 
