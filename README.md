@@ -9,6 +9,7 @@ Para arrancar o servidor localmente: `node index.js` (porta 8115).
 - `estilos.css`: formatação e posicionamento
 - `jogo.js`: código do cliente no navegador
 - `index.js`: servidor HTTP (porta 8115), encaminhamento e ficheiros estáticos
+- `respostas.js`: respostas JSON com os cabeçalhos do twserver
 - `utilizadores.js`: `register`, autenticação e persistência em `utilizadores.json`
 - `classificacoes.js`: `ranking` por grupo e persistência em `classificacoes.json`
 - `partidas.js`: `join`, `update` (SSE), `notify`, `draw`, `leave` e timeout de 2 minutos

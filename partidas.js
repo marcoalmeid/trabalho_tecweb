@@ -1,11 +1,12 @@
 // Partidas online: join, update, notify, draw, leave e timeout de 2 minutos
 
 const crypto = require('crypto');
+const { responder } = require('./respostas.js');
 const utilizadores = require('./utilizadores.js');
 const classificacoes = require('./classificacoes.js');
 const { BRANCO, PRETO, outraCor, igual, contem, Tabuleiro, paraPecas } = require('./regras.js');
 
-const { validarObjeto, validarTexto } = utilizadores;
+const { validarTexto } = utilizadores;
 const { validarGrupo } = classificacoes;
 
 const TEMPO_LIMITE = 2 * 60 * 1000; // 2 minutos por jogada
@@ -70,9 +71,8 @@ function reiniciarTemporizador(jogo) {
 }
 
 // Valida um pedido feito durante um jogo (nick, password e game). Se houver erro, responde e devolve null
-function verificarPedido(dados, response, responder) {
-    const erro = validarObjeto(dados) || validarTexto(dados, 'nick') || validarTexto(dados, 'password')
-        || validarTexto(dados, 'game');
+function verificarPedido(dados, response) {
+    const erro = validarTexto(dados, 'nick') || validarTexto(dados, 'password') || validarTexto(dados, 'game');
     if (erro) {
         responder(response, 400, { error: erro });
         return null;
@@ -102,9 +102,8 @@ function validarPosicao(dados) {
     return null;
 }
 
-function join(dados, response, responder) {
-    const erro = validarObjeto(dados) || validarTexto(dados, 'nick') || validarTexto(dados, 'password')
-        || validarGrupo(dados);
+function join(dados, response) {
+    const erro = validarTexto(dados, 'nick') || validarTexto(dados, 'password') || validarGrupo(dados);
     if (erro) return responder(response, 400, { error: erro });
     if (!utilizadores.autenticar(dados.nick, dados.password))
         return responder(response, 401, { error: 'User registered with a different password' });
@@ -147,7 +146,7 @@ function join(dados, response, responder) {
     responder(response, 200, { game: jogo.id });
 }
 
-function update(query, request, response, responder) {
+function update(query, request, response) {
     const erro = validarTexto(query, 'nick') || validarTexto(query, 'game');
     if (erro) return responder(response, 400, { error: erro });
     const jogo = jogos[query.game];
@@ -250,8 +249,8 @@ function vencedor(jogo) {
     return null;
 }
 
-function notify(dados, response, responder) {
-    const jogo = verificarPedido(dados, response, responder);
+function notify(dados, response) {
+    const jogo = verificarPedido(dados, response);
     if (!jogo) return;
     const erro = validarPosicao(dados);
     if (erro) return responder(response, 400, { error: erro });
@@ -271,8 +270,8 @@ function notify(dados, response, responder) {
 }
 
 // O draw serve para propor e para aceitar, mesmo fora da vez. Empata quando os dois o fizerem
-function draw(dados, response, responder) {
-    const jogo = verificarPedido(dados, response, responder);
+function draw(dados, response) {
+    const jogo = verificarPedido(dados, response);
     if (!jogo) return;
     if (!jogo.players) return responder(response, 400, { error: 'Game has not started yet' });
 
@@ -283,8 +282,8 @@ function draw(dados, response, responder) {
 }
 
 // Na espera, sair não tem consequências. Com o jogo a decorrer, ganha o adversário
-function leave(dados, response, responder) {
-    const jogo = verificarPedido(dados, response, responder);
+function leave(dados, response) {
+    const jogo = verificarPedido(dados, response);
     if (!jogo) return;
     responder(response, 200, {});
     if (!jogo.players) {
