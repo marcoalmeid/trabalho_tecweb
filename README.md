@@ -30,5 +30,5 @@ O tabuleiro é gerado em JavaScript: as linhas em SVG e uma `div` por cada posi�
 - Para terminar uma captura é preciso clicar outra vez na peça. Se ainda podia continuar a saltar, o adversário pode soprá-la.
 - O computador sopra sempre que pode.
 - Empate: o computador aceita se não houver capturas há 20 jogadas ou se tiver menos peças. Também propõe empate (uma vez por jogo) ao fim de 20 jogadas sem capturas. Jogar equivale a recusar.
-- Contra outro jogador, o servidor só muda o tabuleiro no fim de cada jogada. Para se ver a jogada a acontecer, a página aplica logo cada casa clicada (o `position` de cada update) a um `Tabuleiro`, com as mesmas regras do jogo contra o computador. Assim também se marcam os destinos e as peças que se podem soprar.
+- Contra outro jogador, a página desenha só o que vem do servidor: o `pieces`, que muda no fim de cada jogada, e as casas do `selected` destacadas. Os destinos e as peças que se podem soprar não são assinalados, porque as regras ficam todas no servidor.
 - As classificações dos jogos contra o computador ficam guardadas no `localStorage`, por isso não se perdem ao fechar o navegador. As dos jogos contra outros jogadores vêm do servidor (`ranking`).
