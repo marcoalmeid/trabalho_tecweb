@@ -258,6 +258,7 @@ class Jogo {
             this.empateProposto = false;
         }
         this.tab.aplicar(passo);
+        deslizar(passo.de, passo.para, 'branca');
 
         if (!passo.capturada) {
             // não capturou: as peças que podiam ter capturado podem ser sopradas
@@ -306,6 +307,7 @@ class Jogo {
             if (this.fim) return;
             const passo = jogada[i];
             this.tab.aplicar(passo);
+            deslizar(passo.de, passo.para, 'preta');
             i++;
             if (i < jogada.length) {
                 this.atualizar();
@@ -406,43 +408,12 @@ function pedido(nome, dados) {
 
 let animada = null; // casa de destino da peça que está a deslizar, escondida até a animação acabar
 
-// Peça mostrada em cada casa ('branca', 'preta', 'azul', 'vermelha' ou ''), lida das classes das div
-function pecasMostradas() {
-    const pecas = [];
-    for (let l = 0; l < 5; l++) {
-        pecas.push([]);
-        for (let c = 0; c < 5; c++) {
-            let peca = '';
-            for (const cor in COR_PECA)
-                if (casasDiv[l][c].classList.contains(cor)) peca = cor;
-            pecas[l].push(peca);
-        }
-    }
-    return pecas;
-}
-
-// Compara o tabuleiro antes e depois de desenhar. Se só uma peça chegou a uma casa nova, anima-a desde
-// a casa de onde saiu uma peça da mesma cor. No início de um jogo mudam muitas casas e não se anima nada
-function animarJogada(antes) {
-    const depois = pecasMostradas();
-    const sairam = [];
-    const chegaram = [];
-    for (let l = 0; l < 5; l++) {
-        for (let c = 0; c < 5; c++) {
-            if (antes[l][c] && antes[l][c] !== depois[l][c]) sairam.push({ l, c, cor: antes[l][c] });
-            if (depois[l][c] && depois[l][c] !== antes[l][c]) chegaram.push({ l, c, cor: depois[l][c] });
-        }
-    }
-    if (chegaram.length !== 1) return;
-    const de = sairam.find(p => p.cor === chegaram[0].cor);
-    if (de) deslizar(de, chegaram[0]);
-}
-
-// Desenha no Canvas a peça a deslizar em linha reta de `de` para `para`, uma vez por frame
-function deslizar(de, para) {
+// Desenha no Canvas a peça a deslizar em linha reta de `de` para `para`, uma vez por frame.
+// `cor` é a classe CSS da peça: 'branca', 'preta', 'azul' ou 'vermelha'
+function deslizar(de, para, cor) {
     const tela = $('animacao');
     const ctx = tela.getContext('2d');
-    ctx.fillStyle = COR_PECA[para.cor];
+    ctx.fillStyle = COR_PECA[cor];
     ctx.shadowColor = '#555';
     ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 2;
@@ -481,6 +452,7 @@ let fonte = null;  // EventSource que recebe os updates do jogo
 let jogadores = null; // cor de cada nick ('Blue' ou 'Red')
 let vez = null;       // nick de quem tem a vez
 let pecas = null;     // pieces do último update, null enquanto não há adversário
+let selecao = [];     // selected do último update: a primeira casa é a da peça que se está a mover
 let propostas = [];   // último acceptedDraw: quem já propôs o empate
 // classificações contra o computador, por jogador e nível. Ficam no localStorage para não se perderem
 // ao fechar o navegador; da primeira vez o getItem dá null e começa-se com um objeto vazio
@@ -536,7 +508,6 @@ function criarTabuleiro() {
 const casasDiv = criarTabuleiro();
 
 function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturaveis = []) {
-    const antes = pecasMostradas();
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             const p = { l, c };
@@ -551,13 +522,11 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturave
             casasDiv[l][c].className = classe;
         }
     }
-    animarJogada(antes);
 }
 
 // Tabuleiro de um jogo online, como vem do servidor: pecas[l][c] é 'Blue', 'Red' ou null.
 // As casas do selected ({ row, column }) ficam destacadas
 function desenharOnline(pecas, selecionadas) {
-    const antes = pecasMostradas();
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
             let classe = 'casa';
@@ -568,7 +537,6 @@ function desenharOnline(pecas, selecionadas) {
             casasDiv[l][c].className = classe;
         }
     }
-    animarJogada(antes);
 }
 
 function aviso(texto) {
@@ -665,10 +633,17 @@ function juntar() {
 // O pieces só muda no fim de cada jogada. O winner vem no fim, às vezes sozinho (desistência ou tempo esgotado)
 function receberUpdate(dados) {
     if (dados.pieces) {
+        // a vez mudou: a peça andou da primeira casa selecionada até à última casa clicada
+        if (dados.position && dados.turn !== vez && selecao.length > 0) {
+            const de = { l: selecao[0].row, c: selecao[0].column };
+            const para = { l: dados.position.row, c: dados.position.column };
+            deslizar(de, para, jogadores[vez] === 'Blue' ? 'azul' : 'vermelha');
+        }
         pecas = dados.pieces;
         jogadores = dados.players;
         vez = dados.turn;
-        desenharOnline(pecas, dados.selected || []);
+        selecao = dados.selected || [];
+        desenharOnline(pecas, selecao);
     }
     if (dados.acceptedDraw) propostas = dados.acceptedDraw;
     if ('winner' in dados) return terminarOnline(dados.winner);
