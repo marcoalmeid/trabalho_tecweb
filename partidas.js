@@ -1,13 +1,12 @@
-// Gestão das partidas online: join, update, notify, draw, leave e timeout
+// Partidas online: join, update, notify, draw, leave e timeout de 2 minutos
 
 const crypto = require('crypto');
 const utilizadores = require('./utilizadores.js');
 const classificacoes = require('./classificacoes.js');
-const regras = require('./regras.js');
+const { BRANCO, PRETO, outraCor, igual, contem, Tabuleiro, paraPecas } = require('./regras.js');
 
 const { validarObjeto, validarTexto } = utilizadores;
 const { validarGrupo } = classificacoes;
-const { BRANCO, PRETO, outraCor, igual, contem, Tabuleiro, paraPecas } = regras;
 
 const TEMPO_LIMITE = 2 * 60 * 1000; // 2 minutos por jogada
 const CABECALHOS_SSE = {
@@ -17,70 +16,83 @@ const CABECALHOS_SSE = {
     'Connection': 'keep-alive'
 };
 
-const jogos = {};  // gameId -> estado do jogo
-const espera = {}; // group -> jogo à espera de segundo jogador
-let sequencia = 0;
+const jogos = {};  // game -> jogo a decorrer ou à espera de adversário
+const espera = {}; // group -> jogo à espera de adversário
 
-function gerarId(nick, group) {
-    sequencia++;
-    return crypto.createHash('md5')
-        .update(nick + ':' + group + ':' + Date.now() + ':' + sequencia)
-        .digest('hex');
+function posicao(p) { return { row: p.l, column: p.c }; }
+
+function adversarioDe(jogo, nick) {
+    for (const jogador in jogo.players)
+        if (jogador !== nick) return jogador;
 }
 
-function estadoAtual(jogo) {
-    const estado = {
+function pertence(jogo, nick) {
+    if (jogo.players) return jogo.players[nick] !== undefined;
+    return jogo.initial === nick;
+}
+
+// Estado do jogo, enviado a cada jogada válida e a cada proposta de empate
+function estado(jogo) {
+    return {
+        position: jogo.position,
+        selected: jogo.selected,
         pieces: jogo.pieces,
         initial: jogo.initial,
         turn: jogo.turn,
-        players: jogo.players
+        players: jogo.players,
+        acceptedDraw: jogo.acceptedDraw
     };
-    if (jogo.acceptedDraw.length > 0) estado.acceptedDraw = [...jogo.acceptedDraw];
-    return estado;
 }
 
 function enviar(jogo, dados) {
     const mensagem = 'data: ' + JSON.stringify(dados) + '\n\n';
-    for (const ligacao of [...jogo.ligacoes]) ligacao.write(mensagem);
+    for (const ligacao of jogo.ligacoes) ligacao.write(mensagem);
 }
 
-function fecharLigacoes(jogo) {
-    for (const ligacao of [...jogo.ligacoes]) ligacao.end();
-    jogo.ligacoes = [];
-}
-
-function finalizar(jogo, vencedor, extra = {}) {
-    if (jogo.terminado) return;
-    jogo.terminado = true;
+// Fim do jogo: regista o resultado (se já havia adversário), envia o winner e fecha as ligações.
+// O vencedor é null num empate ou quando se sai na espera
+function terminar(jogo, vencedor, dados) {
     clearTimeout(jogo.temporizador);
-    jogo.temporizador = null;
+    delete jogos[jogo.id];
     if (jogo.players) {
-        const [j1, j2] = Object.keys(jogo.players);
-        classificacoes.registarJogo(jogo.group, j1, j2, vencedor);
+        const nicks = Object.keys(jogo.players);
+        classificacoes.registarJogo(jogo.group, nicks[0], nicks[1], vencedor);
     }
-    enviar(jogo, Object.assign(extra, { winner: vencedor }));
-    fecharLigacoes(jogo);
+    dados.winner = vencedor;
+    enviar(jogo, dados);
+    for (const ligacao of jogo.ligacoes) ligacao.end();
 }
 
-function desistir(jogo, nick) {
-    if (!jogo.players) {
-        if (espera[jogo.group] === jogo) delete espera[jogo.group];
-        return finalizar(jogo, null);
-    }
-    finalizar(jogo, adversarioDe(jogo, nick));
-}
-
+// Quem tem a vez tem 2 minutos para jogar. Se não jogar, é como se fizesse leave
 function reiniciarTemporizador(jogo) {
     clearTimeout(jogo.temporizador);
-    jogo.temporizador = setTimeout(() => {
-        if (!jogo.terminado) desistir(jogo, jogo.turn);
-    }, TEMPO_LIMITE);
+    jogo.temporizador = setTimeout(() => terminar(jogo, adversarioDe(jogo, jogo.turn), {}), TEMPO_LIMITE);
+}
+
+// Valida um pedido feito durante um jogo (nick, password e game). Se houver erro, responde e devolve null
+function verificarPedido(dados, response, responder) {
+    const erro = validarObjeto(dados) || validarTexto(dados, 'nick') || validarTexto(dados, 'password')
+        || validarTexto(dados, 'game');
+    if (erro) {
+        responder(response, 400, { error: erro });
+        return null;
+    }
+    if (!utilizadores.autenticar(dados.nick, dados.password)) {
+        responder(response, 401, { error: 'User registered with a different password' });
+        return null;
+    }
+    const jogo = jogos[dados.game];
+    if (!jogo || !pertence(jogo, dados.nick)) {
+        responder(response, 400, { error: 'Invalid game reference' });
+        return null;
+    }
+    return jogo;
 }
 
 function validarPosicao(dados) {
     if (dados.position === undefined) return 'position is undefined';
     const pos = dados.position;
-    if (!pos || typeof pos !== 'object' || Array.isArray(pos)) return 'Invalid position';
+    if (!pos || typeof pos !== 'object') return 'Invalid position';
     for (const eixo of ['row', 'column']) {
         if (pos[eixo] === undefined) return 'position is missing ' + eixo;
         if (!Number.isInteger(pos[eixo])) return eixo + ' position is not an integer';
@@ -90,282 +102,196 @@ function validarPosicao(dados) {
     return null;
 }
 
-function validarCredenciais(dados, extra, response, responder) {
-    const erro = validarObjeto(dados) || validarTexto(dados, 'nick') || validarTexto(dados, 'password') || extra(dados);
-    if (erro) {
-        responder(response, 400, { error: erro });
-        return false;
-    }
-    if (!utilizadores.autenticar(dados.nick, dados.password)) {
-        responder(response, 401, { error: 'User registered with a different password' });
-        return false;
-    }
-    return true;
-}
-
-function jogadorPertence(jogo, nick) {
-    if (jogo.players) return Object.hasOwn(jogo.players, nick);
-    return jogo.initial === nick;
-}
-
-function adversarioDe(jogo, nick) {
-    for (const jogador in jogo.players)
-        if (jogador !== nick) return jogador;
-    return null;
-}
-
 function join(dados, response, responder) {
-    if (!validarCredenciais(dados, validarGrupo, response, responder)) return;
+    const erro = validarObjeto(dados) || validarTexto(dados, 'nick') || validarTexto(dados, 'password')
+        || validarGrupo(dados);
+    if (erro) return responder(response, 400, { error: erro });
+    if (!utilizadores.autenticar(dados.nick, dados.password))
+        return responder(response, 401, { error: 'User registered with a different password' });
 
     const pendente = espera[dados.group];
-    if (pendente) {
-        if (pendente.initial === dados.nick)
-            return responder(response, 400, { error: 'Already waiting for an opponent' });
+    // quem já está à espera (por exemplo, depois de recarregar a página) recebe o mesmo jogo
+    if (pendente && pendente.initial === dados.nick) return responder(response, 200, { game: pendente.id });
 
+    if (pendente) {
         delete espera[dados.group];
-        pendente.players = { [pendente.initial]: 'Blue', [dados.nick]: 'Red' };
-        pendente.turn = pendente.initial;
-        pendente.tab = new Tabuleiro();
-        pendente.pieces = paraPecas(pendente.tab);
+        pendente.players = {};
+        pendente.players[pendente.initial] = 'Blue';
+        pendente.players[dados.nick] = 'Red';
         responder(response, 200, { game: pendente.id });
-        enviar(pendente, estadoAtual(pendente));
+        enviar(pendente, estado(pendente));
         reiniciarTemporizador(pendente);
         return;
     }
 
-    const id = gerarId(dados.nick, dados.group);
+    const tab = new Tabuleiro();
     const jogo = {
-        id,
+        id: crypto.createHash('md5').update(dados.nick + ':' + dados.group + ':' + Date.now()).digest('hex'),
         group: dados.group,
-        initial: dados.nick,
-        players: null,
-        turn: null,
-        tab: null,
-        tabTurno: null,
-        pieces: null,
-        selecionada: null,
-        visitadas: null,
-        soprar: [],
-        soprou: false,
+        initial: dados.nick, // tem as brancas do Tabuleiro (azuis no pieces) e começa a jogar
+        players: null,       // null enquanto não há adversário
+        turn: dados.nick,
+        tab,
+        pieces: paraPecas(tab), // só muda no fim de cada jogada
+        selecionada: null,      // peça escolhida por quem tem a vez
+        visitadas: null,        // casas por onde passou a captura em curso (null se não está a capturar)
+        soprar: [],             // peças que quem tem a vez pode soprar
+        position: null,
         selected: [],
         acceptedDraw: [],
         ligacoes: [],
-        temporizador: null,
-        terminado: false
+        temporizador: null
     };
-    jogos[id] = jogo;
+    jogos[jogo.id] = jogo;
     espera[dados.group] = jogo;
-    responder(response, 200, { game: id });
+    responder(response, 200, { game: jogo.id });
 }
 
 function update(query, request, response, responder) {
     const erro = validarTexto(query, 'nick') || validarTexto(query, 'game');
     if (erro) return responder(response, 400, { error: erro });
-
-    const jogo = Object.hasOwn(jogos, query.game) ? jogos[query.game] : null;
-    if (!jogo || jogo.terminado || !jogadorPertence(jogo, query.nick))
-        return responder(response, 400, { error: 'Invalid game reference' });
+    const jogo = jogos[query.game];
+    if (!jogo || !pertence(jogo, query.nick)) return responder(response, 400, { error: 'Invalid game reference' });
 
     response.writeHead(200, CABECALHOS_SSE);
     jogo.ligacoes.push(response);
     request.on('close', () => {
         const i = jogo.ligacoes.indexOf(response);
-        if (i !== -1) jogo.ligacoes.splice(i, 1);
+        if (i > -1) jogo.ligacoes.splice(i, 1);
     });
-
-    // O segundo jogador só abre o update depois do join, pelo que precisa logo do estado inicial
-    if (jogo.players) response.write('data: ' + JSON.stringify(estadoAtual(jogo)) + '\n\n');
+    // o segundo jogador abre o update depois do join, por isso precisa logo do estado
+    if (jogo.players) response.write('data: ' + JSON.stringify(estado(jogo)) + '\n\n');
 }
 
-function terminarJogada(jogo, pos, dadosPos, sopro, nickAtual, corAtual) {
-    const adversario = adversarioDe(jogo, nickAtual);
-    const corAdversario = outraCor(corAtual);
-    jogo.tab = jogo.tabTurno;
-    jogo.tabTurno = null;
+// ---------------- Jogada ----------------
+// Cada notify é uma casa: a peça a soprar (opcional), a peça a mover, o destino e, numa captura,
+// os outros saltos e a última casa outra vez. Cada função devolve o erro, ou nada se a casa é válida
+
+function jogar(jogo, p) {
+    const cor = jogo.turn === jogo.initial ? BRANCO : PRETO;
+    const casa = jogo.tab.casas[p.l][p.c];
+    if (jogo.visitadas) return continuarCaptura(jogo, p);
+    if (casa === cor) return escolherPeca(jogo, p);
+    if (casa === null) return moverPeca(jogo, cor, p);
+    return soprarPeca(jogo, p);
+}
+
+function soprarPeca(jogo, p) {
+    if (jogo.selecionada) return 'final position already occupied';
+    if (!contem(jogo.soprar, p)) return 'you cannot blow this piece away!';
+    jogo.tab.casas[p.l][p.c] = null;
+    jogo.soprar = [];
+    jogo.selected = [posicao(p)];
+}
+
+// Clicar outra vez na peça escolhida larga-a
+function escolherPeca(jogo, p) {
+    if (igual(p, jogo.selecionada)) {
+        jogo.selecionada = null;
+        jogo.selected = [];
+    } else {
+        jogo.selecionada = p;
+        jogo.selected = [posicao(p)];
+    }
+}
+
+// Destino de um movimento simples ou primeiro salto de uma captura
+function moverPeca(jogo, cor, p) {
+    if (!jogo.selecionada) return 'no piece selected';
+    const de = jogo.selecionada;
+    const passo = jogo.tab.passos(de, null).find(x => igual(x.para, p));
+    if (!passo) return 'Invalid move';
+
+    if (passo.capturada) {
+        jogo.tab.aplicar(passo);
+        jogo.visitadas = [de, p];
+        jogo.selecionada = p;
+        jogo.selected.push(posicao(p));
+        return;
+    }
+    // não capturou: o adversário pode soprar as peças que podiam ter capturado
+    const podiam = jogo.tab.podemCapturar(cor);
+    jogo.tab.aplicar(passo);
+    mudarVez(jogo, podiam.map(q => igual(q, de) ? p : q));
+    jogo.selected = [posicao(de), posicao(p)];
+}
+
+// A meio de uma captura: outro salto, ou a última casa outra vez para terminar a jogada.
+// Se ainda podia saltar, o adversário pode soprar a peça
+function continuarCaptura(jogo, p) {
+    const saltos = jogo.tab.capturas(jogo.selecionada.l, jogo.selecionada.c, jogo.visitadas);
+    if (igual(p, jogo.selecionada)) return mudarVez(jogo, saltos.length > 0 ? [p] : []);
+
+    const salto = saltos.find(x => igual(x.para, p));
+    if (!salto) return 'Invalid capture move';
+    jogo.tab.aplicar(salto);
+    jogo.visitadas.push(p);
+    jogo.selecionada = p;
+    jogo.selected.push(posicao(p));
+}
+
+// Fim da jogada: o pieces passa a ter o tabuleiro novo e a vez passa ao adversário
+function mudarVez(jogo, sopro) {
     jogo.pieces = paraPecas(jogo.tab);
+    jogo.turn = adversarioDe(jogo, jogo.turn);
+    jogo.soprar = sopro;
     jogo.selecionada = null;
     jogo.visitadas = null;
-    jogo.soprar = sopro;
-    jogo.soprou = false;
     jogo.selected = [];
-    jogo.turn = adversario;
-
-    const base = {
-        position: dadosPos,
-        selected: [],
-        pieces: jogo.pieces,
-        turn: jogo.turn,
-        players: jogo.players
-    };
-
-    if (jogo.tab.contar(corAdversario) === 0
-        || (jogo.soprar.length === 0 && jogo.tab.jogadas(corAdversario).length === 0)) {
-        return finalizar(jogo, nickAtual, base);
-    }
-
     reiniciarTemporizador(jogo);
-    enviar(jogo, base);
+}
+
+// Vencedor depois de uma casa (null se o jogo continua). Ganha quem sopra a última peça do adversário,
+// e perde quem tem a vez e não pode mover, capturar nem soprar (o que inclui ficar sem peças)
+function vencedor(jogo) {
+    const cor = jogo.turn === jogo.initial ? BRANCO : PRETO;
+    if (jogo.tab.contar(outraCor(cor)) === 0) return jogo.turn;
+    if (jogo.soprar.length === 0 && !jogo.tab.temJogadas(cor)) return adversarioDe(jogo, jogo.turn);
+    return null;
 }
 
 function notify(dados, response, responder) {
-    if (!validarCredenciais(dados, d => validarTexto(d, 'game') || validarPosicao(d), response, responder)) return;
+    const jogo = verificarPedido(dados, response, responder);
+    if (!jogo) return;
+    const erro = validarPosicao(dados);
+    if (erro) return responder(response, 400, { error: erro });
+    if (!jogo.players) return responder(response, 400, { error: 'Game has not started yet' });
+    if (dados.nick !== jogo.turn) return responder(response, 400, { error: 'not your turn to play' });
 
-    const jogo = Object.hasOwn(jogos, dados.game) ? jogos[dados.game] : null;
-    if (!jogo || jogo.terminado || !jogadorPertence(jogo, dados.nick))
-        return responder(response, 400, { error: 'Invalid game reference' });
-    if (!jogo.players)
-        return responder(response, 400, { error: 'Game has not started yet' });
-    if (dados.nick !== jogo.turn)
-        return responder(response, 400, { error: 'not your turn to play' });
-
-    const cor = dados.nick === jogo.initial ? BRANCO : PRETO;
-    const p = { l: dados.position.row, c: dados.position.column };
-    if (!jogo.tabTurno) jogo.tabTurno = jogo.tab.copiar();
-
-    // Passos 4 e 5: a meio de uma captura múltipla, continuar a saltar ou repetir a última casa
-    if (jogo.visitadas) {
-        if (igual(p, jogo.selecionada)) {
-            const podiaContinuar = jogo.tabTurno.capturas(p.l, p.c, jogo.visitadas).length > 0;
-            responder(response, 200, {});
-            return terminarJogada(jogo, p, dados.position, podiaContinuar ? [p] : [], dados.nick, cor);
-        }
-        const salto = jogo.tabTurno.capturas(jogo.selecionada.l, jogo.selecionada.c, jogo.visitadas)
-            .find(m => igual(m.para, p));
-        if (!salto) return responder(response, 400, { error: 'Invalid capture move' });
-
-        jogo.tabTurno.aplicar(salto);
-        jogo.visitadas.push(p);
-        jogo.selecionada = p;
-        jogo.selected.push(dados.position);
-        responder(response, 200, {});
-        return enviar(jogo, {
-            position: dados.position,
-            selected: [...jogo.selected],
-            pieces: jogo.pieces,
-            turn: jogo.turn,
-            players: jogo.players
-        });
-    }
-
-    const casa = jogo.tabTurno.casas[p.l][p.c];
-
-    // Passo 1: soprar uma peça do adversário (só no início da jogada e no máximo uma)
-    if (casa === outraCor(cor)) {
-        if (jogo.selecionada)
-            return responder(response, 400, { error: 'final position already occupied' });
-        if (jogo.soprou || !contem(jogo.soprar, p))
-            return responder(response, 400, { error: 'you cannot blow this piece away!' });
-
-        jogo.tabTurno.casas[p.l][p.c] = null;
-        jogo.soprar = [];
-        jogo.soprou = true;
-        jogo.selected = [dados.position];
-        responder(response, 200, {});
-
-        const adversario = adversarioDe(jogo, dados.nick);
-        const base = {
-            position: dados.position,
-            selected: [...jogo.selected],
-            pieces: jogo.pieces,
-            turn: jogo.turn,
-            players: jogo.players
-        };
-        if (jogo.tabTurno.contar(outraCor(cor)) === 0) {
-            jogo.pieces = paraPecas(jogo.tabTurno);
-            base.pieces = jogo.pieces;
-            return finalizar(jogo, dados.nick, base);
-        }
-        if (jogo.tabTurno.jogadas(cor).length === 0) {
-            jogo.pieces = paraPecas(jogo.tabTurno);
-            base.pieces = jogo.pieces;
-            return finalizar(jogo, adversario, base);
-        }
-        return enviar(jogo, base);
-    }
-
-    // Passo 2: escolher ou largar uma peça própria
-    if (casa === cor) {
-        if (igual(p, jogo.selecionada)) {
-            jogo.selecionada = null;
-            jogo.selected = [];
-        } else {
-            jogo.selecionada = p;
-            jogo.selected = [dados.position];
-        }
-        responder(response, 200, {});
-        return enviar(jogo, {
-            position: dados.position,
-            selected: [...jogo.selected],
-            pieces: jogo.pieces,
-            turn: jogo.turn,
-            players: jogo.players
-        });
-    }
-
-    // Passo 3: casa livre de destino (movimento simples ou primeiro salto de captura)
-    if (!jogo.selecionada)
-        return responder(response, 400, { error: 'no piece selected' });
-
-    const simples = jogo.tabTurno.movimentos(jogo.selecionada.l, jogo.selecionada.c)
-        .find(m => igual(m.para, p));
-    if (simples) {
-        const podiam = jogo.tabTurno.podemCapturar(cor);
-        jogo.tabTurno.aplicar(simples);
-        const sopro = podiam.map(q => igual(q, simples.de) ? simples.para : q);
-        responder(response, 200, {});
-        return terminarJogada(jogo, p, dados.position, sopro, dados.nick, cor);
-    }
-
-    const captura = jogo.tabTurno.capturas(jogo.selecionada.l, jogo.selecionada.c)
-        .find(m => igual(m.para, p));
-    if (!captura)
-        return responder(response, 400, { error: 'Invalid move' });
-
-    const de = jogo.selecionada;
-    jogo.tabTurno.aplicar(captura);
-    jogo.visitadas = [de, p];
-    jogo.selecionada = p;
-    jogo.selected = [{ row: de.l, column: de.c }, dados.position];
+    const erroJogada = jogar(jogo, { l: dados.position.row, c: dados.position.column });
+    if (erroJogada) return responder(response, 400, { error: erroJogada });
     responder(response, 200, {});
-    enviar(jogo, {
-        position: dados.position,
-        selected: [...jogo.selected],
-        pieces: jogo.pieces,
-        turn: jogo.turn,
-        players: jogo.players
-    });
+    jogo.position = dados.position;
+
+    // a meio de uma captura o jogo nunca acaba: só quando se repete a última casa
+    const fim = jogo.visitadas ? null : vencedor(jogo);
+    if (fim === null) return enviar(jogo, estado(jogo));
+    jogo.pieces = paraPecas(jogo.tab);
+    terminar(jogo, fim, estado(jogo));
 }
 
+// O draw serve para propor e para aceitar, mesmo fora da vez. Empata quando os dois o fizerem
 function draw(dados, response, responder) {
-    if (!validarCredenciais(dados, d => validarTexto(d, 'game'), response, responder)) return;
-
-    const jogo = Object.hasOwn(jogos, dados.game) ? jogos[dados.game] : null;
-    if (!jogo || jogo.terminado || !jogadorPertence(jogo, dados.nick))
-        return responder(response, 400, { error: 'Invalid game reference' });
-    if (!jogo.players)
-        return responder(response, 400, { error: 'Game has not started yet' });
+    const jogo = verificarPedido(dados, response, responder);
+    if (!jogo) return;
+    if (!jogo.players) return responder(response, 400, { error: 'Game has not started yet' });
 
     if (!jogo.acceptedDraw.includes(dados.nick)) jogo.acceptedDraw.push(dados.nick);
     responder(response, 200, {});
-
-    if (jogo.acceptedDraw.length === 2)
-        return finalizar(jogo, null, { acceptedDraw: [...jogo.acceptedDraw] });
-
-    enviar(jogo, { acceptedDraw: [...jogo.acceptedDraw] });
+    if (jogo.acceptedDraw.length === 2) return terminar(jogo, null, estado(jogo));
+    enviar(jogo, estado(jogo));
 }
 
+// Na espera, sair não tem consequências. Com o jogo a decorrer, ganha o adversário
 function leave(dados, response, responder) {
-    if (!validarCredenciais(dados, d => validarTexto(d, 'game'), response, responder)) return;
-
-    const jogo = Object.hasOwn(jogos, dados.game) ? jogos[dados.game] : null;
-    if (!jogo || jogo.terminado || !jogadorPertence(jogo, dados.nick))
-        return responder(response, 400, { error: 'Invalid game reference' });
-
+    const jogo = verificarPedido(dados, response, responder);
+    if (!jogo) return;
     responder(response, 200, {});
-    desistir(jogo, dados.nick);
+    if (!jogo.players) {
+        delete espera[jogo.group];
+        return terminar(jogo, null, {});
+    }
+    terminar(jogo, adversarioDe(jogo, dados.nick), {});
 }
 
-module.exports = {
-    join, update, notify, draw, leave, validarPosicao,
-    enviar, fecharLigacoes, finalizar, adversarioDe, TEMPO_LIMITE, jogos, espera
-};
+module.exports = { join, update, notify, draw, leave };

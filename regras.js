@@ -1,4 +1,4 @@
-// Regras do Alquerque no servidor (classe Tabuleiro trazida do jogo.js)
+// Regras do Alquerque no servidor (a classe Tabuleiro do jogo.js, sem o que só a IA usa)
 
 const BRANCO = 'B';
 const PRETO = 'P';
@@ -8,6 +8,7 @@ function igual(a, b) { return a && b && a.l === b.l && a.c === b.c; }
 function contem(lista, p) { return lista.some(q => igual(q, p)); }
 function dentro(l, c) { return l >= 0 && l < 5 && c >= 0 && c < 5; }
 
+// As posições com l + c par também têm diagonais
 function direcoes(l, c) {
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     if ((l + c) % 2 === 0) dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
@@ -25,12 +26,6 @@ class Tabuleiro {
         ];
     }
 
-    copiar() {
-        const t = new Tabuleiro();
-        t.casas = this.casas.map(linha => [...linha]);
-        return t;
-    }
-
     posicoes(cor) {
         const lista = [];
         for (let l = 0; l < 5; l++)
@@ -41,6 +36,7 @@ class Tabuleiro {
 
     contar(cor) { return this.posicoes(cor).length; }
 
+    // Movimentos simples: para uma posição vizinha vazia, sem andar para trás
     movimentos(l, c) {
         const tras = this.casas[l][c] === BRANCO ? 1 : -1;
         const lista = [];
@@ -52,6 +48,7 @@ class Tabuleiro {
         return lista;
     }
 
+    // Capturas: saltar sobre uma peça adversária, sem voltar às posições em `visitadas`
     capturas(l, c, visitadas = []) {
         const adversario = outraCor(this.casas[l][c]);
         const lista = [];
@@ -69,27 +66,15 @@ class Tabuleiro {
         return this.posicoes(cor).filter(p => this.capturas(p.l, p.c).length > 0);
     }
 
-    sequencias(l, c, visitadas = [{ l, c }]) {
-        const resultado = [];
-        for (const passo of this.capturas(l, c, visitadas)) {
-            const t = this.copiar();
-            t.aplicar(passo);
-            const resto = t.sequencias(passo.para.l, passo.para.c, visitadas.concat([passo.para]));
-            if (resto.length === 0) resultado.push([passo]);
-            for (const r of resto) resultado.push([passo].concat(r));
-        }
-        return resultado;
+    // Passos possíveis da peça em p. A meio de uma captura (visitadas não é null) só pode continuar a capturar
+    passos(p, visitadas) {
+        if (visitadas) return this.capturas(p.l, p.c, visitadas);
+        return this.capturas(p.l, p.c).concat(this.movimentos(p.l, p.c));
     }
 
-    jogadas(cor, soCapturas = false) {
-        let capturas = [];
-        let movimentos = [];
-        for (const p of this.posicoes(cor)) {
-            capturas = capturas.concat(this.sequencias(p.l, p.c));
-            movimentos = movimentos.concat(this.movimentos(p.l, p.c).map(m => [m]));
-        }
-        if (soCapturas && capturas.length > 0) return capturas;
-        return capturas.concat(movimentos);
+    // Se alguma peça de `cor` se pode mover ou capturar
+    temJogadas(cor) {
+        return this.posicoes(cor).some(p => this.passos(p, null).length > 0);
     }
 
     aplicar(passo) {
@@ -99,6 +84,7 @@ class Tabuleiro {
     }
 }
 
+// Tabuleiro no formato do pieces: o jogador inicial tem as azuis
 function paraPecas(tab) {
     return tab.casas.map(linha => linha.map(c => c === BRANCO ? 'Blue' : c === PRETO ? 'Red' : null));
 }
