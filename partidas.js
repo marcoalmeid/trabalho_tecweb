@@ -50,8 +50,7 @@ function enviar(jogo, dados) {
     for (const ligacao of jogo.ligacoes) ligacao.write(mensagem);
 }
 
-// Fim do jogo: regista o resultado (se já havia adversário), envia o winner e fecha as ligações.
-// O vencedor é null num empate ou quando se sai na espera
+// Fim do jogo: regista o resultado, envia o winner (null num empate) e fecha as ligações
 function terminar(jogo, vencedor, dados) {
     clearTimeout(jogo.temporizador);
     delete jogos[jogo.id];
@@ -163,8 +162,7 @@ function update(query, request, response) {
 }
 
 // ---------------- Jogada ----------------
-// Cada notify é uma casa: a peça a soprar (opcional), a peça a mover, o destino e, numa captura,
-// os outros saltos e a última casa outra vez. Cada função devolve o erro, ou nada se a casa é válida
+// Cada notify é uma casa. As funções seguintes devolvem o erro, ou nada se a casa é válida
 
 function jogar(jogo, p) {
     const cor = jogo.turn === jogo.initial ? BRANCO : PRETO;
@@ -215,8 +213,7 @@ function moverPeca(jogo, cor, p) {
     jogo.selected = [posicao(de), posicao(p)];
 }
 
-// A meio de uma captura: outro salto, ou a última casa outra vez para terminar a jogada.
-// Se ainda podia saltar, o adversário pode soprar a peça
+// A meio de uma captura: outro salto, ou a última casa outra vez para terminar (se podia saltar, pode ser soprada)
 function continuarCaptura(jogo, p) {
     const saltos = jogo.tab.capturas(jogo.selecionada.l, jogo.selecionada.c, jogo.visitadas);
     if (igual(p, jogo.selecionada)) return mudarVez(jogo, saltos.length > 0 ? [p] : []);
@@ -240,8 +237,7 @@ function mudarVez(jogo, sopro) {
     reiniciarTemporizador(jogo);
 }
 
-// Vencedor depois de uma casa (null se o jogo continua). Ganha quem sopra a última peça do adversário,
-// e perde quem tem a vez e não pode mover, capturar nem soprar (o que inclui ficar sem peças)
+// Vencedor (null se o jogo continua): perde quem fica sem peças ou, tendo a vez, não pode jogar nem soprar
 function vencedor(jogo) {
     const cor = jogo.turn === jogo.initial ? BRANCO : PRETO;
     if (jogo.tab.contar(outraCor(cor)) === 0) return jogo.turn;

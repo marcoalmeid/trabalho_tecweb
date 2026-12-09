@@ -2,6 +2,9 @@
 <!--
 Fonte do PDF explicacao_3a_entrega.pdf (na raiz do projeto). Para gerar o PDF no Windows com Edge, a partir da raiz:
 "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=explicacao_3a_entrega.pdf "file:///C:/Users/MARCO/trabalho_tecweb/documentacao/explicacao_3a_entrega.html"
+No macOS com o Chrome, a partir da raiz:
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --no-pdf-header-footer \
+    --print-to-pdf=explicacao_3a_entrega.pdf "file://$PWD/documentacao/explicacao_3a_entrega.html"
 Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 -->
 <html lang="pt">
@@ -31,7 +34,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 3.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto. Última atualização: 03/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto e na simplificação de 09/12. Última atualização: 09/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -55,138 +58,117 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 
 
 <h2>1. <code>index.js</code> e módulos, só com <code>http</code>, <code>url</code>, <code>fs</code> e <code>crypto</code></h2>
-<p>O servidor foi dividido em cinco ficheiros na raiz do projeto, usando apenas módulos internos do Node (sem Express nem pacotes externos): <code>index.js</code> (servidor HTTP na porta 8115), <code>utilizadores.js</code>, <code>classificacoes.js</code>, <code>partidas.js</code> e <code>regras.js</code>. O <code>index.js</code> lê o método, o caminho e o corpo JSON de cada pedido e encaminha-o para o módulo certo.</p>
-<pre>const http = require(<span class="s">'http'</span>);
-const { URL } = require(<span class="s">'url'</span>);
-const utilizadores = require(<span class="s">'./utilizadores.js'</span>);
-const classificacoes = require(<span class="s">'./classificacoes.js'</span>);
-const partidas = require(<span class="s">'./partidas.js'</span>);
-
-const PORTA = 8115;
-const CABECALHOS = {
-    <span class="s">'Content-Type'</span>: <span class="s">'application/json'</span>,
-    <span class="s">'Cache-Control'</span>: <span class="s">'no-cache'</span>,
-    <span class="s">'Access-Control-Allow-Origin'</span>: <span class="s">'*'</span>
+<p>O servidor está em seis ficheiros na raiz do projeto e usa só módulos internos do Node (sem Express nem pacotes externos): <code>index.js</code> (servidor HTTP na porta 8115), <code>respostas.js</code>, <code>utilizadores.js</code>, <code>classificacoes.js</code>, <code>partidas.js</code> e <code>regras.js</code>. O <code>index.js</code> lê o caminho do pedido com <code>url.parse</code>, como nas aulas, e passa cada pedido à função certa.</p>
+<pre>const FUNCOES = {
+    <span class="s">'/register'</span>: utilizadores.register,
+    <span class="s">'/ranking'</span>: classificacoes.ranking,
+    <span class="s">'/join'</span>: partidas.join,
+    <span class="c">// ... leave, draw e notify</span>
 };
 
-function obterCaminho(urlPedido) {
-    const partes = new URL(urlPedido, <span class="s">'http://localhost'</span>);
-    const caminho = partes.pathname.replace(/^\/grupo15(?=\/|$)/, <span class="s">''</span>) || <span class="s">'/'</span>;
-    return { caminho, query: Object.fromEntries(partes.searchParams) };
-}
-
 function tratarPedido(request, response) {
-    const { caminho, query } = obterCaminho(request.url);
+    const partes = url.parse(request.url, true);
+    let caminho = partes.pathname.replace(<span class="s">'/grupo15'</span>, <span class="s">''</span>);
+    if (caminho === <span class="s">''</span>) caminho = <span class="s">'/'</span>;
+
     if (request.method === <span class="s">'GET'</span>) {
-        if (caminho === <span class="s">'/update'</span>) return partidas.update(query, request, response, responder);
-        return responder(response, 404, { error: <span class="s">'Unknown GET request'</span> });
+        if (caminho === <span class="s">'/update'</span>) return partidas.update(partes.query, request, response);
+        return servirEstatico(caminho, response); <span class="c">// ponto 12</span>
     }
-    <span class="c">// ... nos POST lê o corpo, faz JSON.parse (400 se falhar) e escolhe a rota</span>
+    const funcao = FUNCOES[caminho];
+    if (request.method !== <span class="s">'POST'</span> || !funcao)
+        return responder(response, 404, { error: <span class="s">'Unknown request'</span> });
+    <span class="c">// ... lê o corpo, faz o JSON.parse (400 se falhar) e chama funcao(dados, response)</span>
 }</pre>
 <ul>
-    <li>Os módulos comunicam por <code>module.exports</code> e <code>require</code>, como nas aulas, e vivem na raiz para ficarem ao lado do cliente no ZIP final.</li>
-    <li>Usa-se <code>new URL(urlPedido, 'http://localhost')</code> do módulo <code>url</code> para evitar o aviso <code>DEP0169</code> de <code>url.parse</code> no Node 24.</li>
-    <li>O prefixo opcional <code>/grupo15</code> é retirado em <code>obterCaminho</code>, para o servidor funcionar tanto diretamente na porta 8115 como atrás do encaminhamento do <code>twserver</code>.</li>
-    <li>Os pedidos desconhecidos respondem com 404 e os JSON inválidos com 400. Só escuta na porta 8115 quando corrido com <code>node index.js</code> (<code>require.main === module</code>).</li>
+    <li>Os módulos ligam-se com <code>module.exports</code> e <code>require</code>, como nas aulas. O <code>responder</code> está no <code>respostas.js</code>, com os cabeçalhos do <code>twserver</code>, e cada módulo importa-o.</li>
+    <li>O objeto <code>FUNCOES</code> diz que função trata cada caminho POST. Um caminho desconhecido dá 404 logo, antes de se ler o corpo.</li>
+    <li>Retira-se o prefixo <code>/grupo15</code>, para o servidor funcionar na porta 8115 e também atrás do encaminhamento do <code>twserver</code>.</li>
+    <li>No Node 24, o <code>url.parse</code> escreve um aviso no arranque (<code>DEP0169</code>), que não muda nada. A versão anterior usava <code>new URL</code>, que lançava um erro com um <code>GET //</code> e deitava o servidor abaixo.</li>
 </ul>
-<p class="teste">Teste: simulação direta de pedidos a <code>tratarPedido</code> em Node (GET desconhecido dá 404, POST desconhecido dá 404, JSON mal formado dá 400 e prefixo <code>/grupo15</code> é tratado).<br>
-Ficheiros criados: index.js, utilizadores.js, classificacoes.js, partidas.js, regras.js.</p>
+<p class="teste">Teste: pedidos HTTP a uma cópia do servidor (GET e POST desconhecidos dão 404, JSON mal formado dá 400, o prefixo <code>/grupo15</code> funciona e <code>GET //</code> dá 404).<br>
+Ficheiros criados: index.js, utilizadores.js, classificacoes.js, partidas.js, regras.js; na simplificação de 09/12, index.js (+39 −69) e respostas.js (+14).</p>
 
 
 <h2>2. <code>register</code> com a senha guardada em hash</h2>
-<p>Em <code>utilizadores.js</code>, o <code>register</code> valida <code>nick</code> e <code>password</code>, calcula o hash MD5 da senha com o módulo <code>crypto</code> e guarda o par em memória (a gravação em ficheiro JSON fica no ponto 5). Se o nick já existir, compara os hashes: senha certa devolve <code>{}</code> com 200, senha errada devolve 401.</p>
+<p>Em <code>utilizadores.js</code>, o <code>register</code> valida o <code>nick</code> e a <code>password</code> e calcula o hash MD5 da senha com o módulo <code>crypto</code>. Um nick novo fica registado. Se o nick já existir, comparam-se os hashes: senha certa dá <code>{}</code> com 200, senha errada dá 401.</p>
 <pre>function hash(valor) {
     return crypto.createHash(<span class="s">'md5'</span>).update(valor).digest(<span class="s">'hex'</span>); <span class="c">// código do enunciado</span>
 }
 
-function register(dados, response, responder) {
-    <span class="c">// ... valida que nick e password são strings não vazias (400 se faltar ou falhar)</span>
-    const cifra = hash(dados.password);
-    if (!Object.hasOwn(utilizadores, dados.nick)) {
-        utilizadores[dados.nick] = cifra;
-        return responder(response, 200, {});
-    }
-    if (utilizadores[dados.nick] !== cifra)
-        return responder(response, 401, { error: <span class="s">'User registered with a different password'</span> });
+function register(dados, response) {
+    const erro = validarTexto(dados, <span class="s">'nick'</span>) || validarTexto(dados, <span class="s">'password'</span>);
+    if (erro) return responder(response, 400, { error: erro });
 
+    const cifra = hash(dados.password);
+    if (!utilizadores[dados.nick]) {
+        utilizadores[dados.nick] = cifra;
+        guardar(); <span class="c">// ponto 5</span>
+    } else if (utilizadores[dados.nick] !== cifra) {
+        return responder(response, 401, { error: <span class="s">'User registered with a different password'</span> });
+    }
     responder(response, 200, {});
 }</pre>
 <ul>
-    <li>As senhas nunca ficam em texto limpo: guarda-se o resumo MD5 em hexadecimal, e a autenticação (<code>autenticar</code>) compara sempre os hashes.</li>
-    <li>Usa-se <code>Object.hasOwn(utilizadores, nick)</code> para não confundir nicks com propriedades herdadas de <code>Object.prototype</code>.</li>
-    <li>Quando a senha não coincide, devolve-se 401 com <code>"User registered with a different password"</code>, a mesma mensagem do <code>twserver</code> que o cliente já mostra no aviso.</li>
+    <li>As senhas nunca ficam em texto limpo: guarda-se o hash em hexadecimal, e o <code>autenticar</code> dos outros pedidos também compara hashes.</li>
+    <li>A mensagem do 401 é a mesma do <code>twserver</code>, que o cliente já mostra no aviso.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (registo novo, confirmação de que o hash tem 32 carateres hex e difere da senha, login válido, senha errada dá 401, nick em falta ou numérico dá 400).<br>
-Ficheiros: utilizadores.js.</p>
+<p class="teste">Teste: pedidos HTTP (registo novo, confirmação com a mesma senha, senha errada dá 401, nick em falta ou numérico dá 400).<br>
+Ficheiros: utilizadores.js; na simplificação de 09/12, utilizadores.js (+12 −16).</p>
 
 
 <h2>3. <code>ranking</code> por grupo, 10 melhores por vitórias</h2>
-<p>Em <code>classificacoes.js</code>, o <code>ranking</code> valida o número do grupo, lê a tabela desse grupo e devolve os 10 jogadores com mais vitórias, ordenados por vitórias decrescentes. Cada grupo tem a sua própria tabela, e um grupo ainda sem jogos devolve um array vazio.</p>
-<pre>function registarJogo(group, jogador1, jogador2, vencedor) {
-    if (!Object.hasOwn(tabelas, group)) tabelas[group] = {};
-    const grupo = tabelas[group];
-    for (const nick of [jogador1, jogador2]) {
-        if (!Object.hasOwn(grupo, nick)) grupo[nick] = { nick, games: 0, victories: 0 };
-        grupo[nick].games++;
-        if (nick === vencedor) grupo[nick].victories++;
-    }
-}
+<p>Em <code>classificacoes.js</code>, o <code>ranking</code> valida o grupo, junta os jogadores da tabela desse grupo numa lista e devolve os 10 com mais vitórias. Cada grupo tem a sua tabela, e um grupo ainda sem jogos devolve uma lista vazia.</p>
+<pre>function ranking(dados, response) {
+    const erro = validarGrupo(dados);
+    if (erro) return responder(response, 400, { error: erro });
 
-function ranking(dados, response, responder) {
-    <span class="c">// ... valida que group é um inteiro positivo (400 se faltar ou falhar)</span>
-    const grupo = Object.hasOwn(tabelas, dados.group) ? tabelas[dados.group] : {};
-    const lista = Object.values(grupo)
-        .map(r =&gt; ({ nick: r.nick, games: r.games, victories: r.victories }))
-        .sort((a, b) =&gt; b.victories - a.victories || a.games - b.games)
-        .slice(0, 10);
-
-    responder(response, 200, { ranking: lista });
+    const grupo = tabelas[dados.group] || {};
+    const lista = [];
+    for (const nick in grupo) lista.push(grupo[nick]);
+    lista.sort((a, b) =&gt; b.victories - a.victories || a.games - b.games);
+    responder(response, 200, { ranking: lista.slice(0, 10) });
 }</pre>
 <ul>
-    <li>O formato de cada entrada (<code>{ nick, games, victories }</code>) corresponde ao que o cliente lê em <code>mostrarRanking</code>.</li>
-    <li>Em caso de empate no número de vitórias, ordena-se por menos jogos disputados (<code>a.games - b.games</code>).</li>
-    <li>Um grupo inválido como <code>"abc"</code> devolve 400 com <code>"Invalid group 'abc'"</code>, igual ao <code>twserver</code>.</li>
+    <li>Cada entrada é <code>{ nick, games, victories }</code>, o formato que o cliente lê em <code>mostrarRanking</code>.</li>
+    <li>Com o mesmo número de vitórias, fica primeiro quem tem menos jogos (<code>a.games - b.games</code>).</li>
+    <li>Sem grupo responde 400 com «Undefined group», e um grupo inválido como <code>"abc"</code> com «Invalid group 'abc'», como nos exemplos do enunciado.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (grupo vazio devolve <code>[]</code>, 12 jogadores ordenados com corte nos 10 primeiros, separação entre grupos 15 e 99, erro 400 para grupo em falta ou <code>"abc"</code>).<br>
-Ficheiros: classificacoes.js.</p>
+<p class="teste">Teste: pedidos HTTP (grupo vazio dá <code>[]</code>, grupos separados, erros 400 para grupo em falta, texto, zero, negativo ou decimal).<br>
+Ficheiros: classificacoes.js; na simplificação de 09/12, classificacoes.js (+17 −16).</p>
 
 
 <h2>4. Validar os parâmetros e responder 400, 401 e 404</h2>
-<p>Todos os pedidos passaram a validar o tipo e o intervalo de cada parâmetro antes de autenticar ou tocar nos jogos. Se faltar um parâmetro, o tipo estiver errado ou uma coordenada estiver fora de <code>0..4</code>, o servidor responde 400; se o par <code>nick</code>/<code>password</code> falhar a autenticação, responde 401; e pedidos desconhecidos (tanto GET como POST) respondem 404.</p>
-<pre>function validarPosicao(dados) {
-    if (dados.position === undefined) return <span class="s">'position is undefined'</span>;
-    const pos = dados.position;
-    if (!pos || typeof pos !== <span class="s">'object'</span> || Array.isArray(pos)) return <span class="s">'Invalid position'</span>;
-    for (const eixo of [<span class="s">'row'</span>, <span class="s">'column'</span>]) {
-        if (pos[eixo] === undefined) return <span class="s">'position is missing '</span> + eixo;
-        if (!Number.isInteger(pos[eixo])) return eixo + <span class="s">' position is not an integer'</span>;
-        if (pos[eixo] &lt; 0) return eixo + <span class="s">' position is negative'</span>;
-        if (pos[eixo] &gt; 4) return eixo + <span class="s">' position is out of bounds'</span>;
+<p>Se faltar um parâmetro, o tipo estiver errado ou uma coordenada estiver fora de <code>0..4</code>, o servidor responde 400. Se o par <code>nick</code>/<code>password</code> falhar, responde 401, e os pedidos desconhecidos respondem 404. Nos pedidos feitos durante um jogo (<code>notify</code>, <code>draw</code> e <code>leave</code>), as verificações comuns estão em <code>verificarPedido</code>.</p>
+<pre>function verificarPedido(dados, response) {
+    const erro = validarTexto(dados, <span class="s">'nick'</span>) || validarTexto(dados, <span class="s">'password'</span>)
+        || validarTexto(dados, <span class="s">'game'</span>);
+    if (erro) {
+        responder(response, 400, { error: erro });
+        return null;
     }
-    return null;
-}
-
-function validarCredenciais(dados, extra, response, responder) {
-    const erro = validarObjeto(dados) || validarTexto(dados, <span class="s">'nick'</span>)
-        || validarTexto(dados, <span class="s">'password'</span>) || extra(dados);
-    if (erro) { responder(response, 400, { error: erro }); return false; }
     if (!utilizadores.autenticar(dados.nick, dados.password)) {
         responder(response, 401, { error: <span class="s">'User registered with a different password'</span> });
-        return false;
+        return null;
     }
-    return true;
+    const jogo = jogos[dados.game];
+    if (!jogo || !pertence(jogo, dados.nick)) {
+        responder(response, 400, { error: <span class="s">'Invalid game reference'</span> });
+        return null;
+    }
+    return jogo;
 }</pre>
 <ul>
-    <li>Os parâmetros são validados antes da autenticação, pelo que um <code>draw</code> sem <code>game</code> dá sempre 400 (evitando o erro 500 do <code>twserver</code>).</li>
-    <li>Também se rejeitam corpos JSON que sejam arrays, <code>null</code> ou primitivos (<code>validarObjeto</code>).</li>
-    <li>As mensagens de erro seguem as do <code>twserver</code> confirmadas na 2.ª fase (como <code>row position is negative</code> e <code>position is missing column</code>).</li>
+    <li>Os parâmetros são validados antes da autenticação, por isso um <code>draw</code> sem <code>game</code> dá sempre 400.</li>
+    <li>O <code>index.js</code> recusa logo com 400 um corpo que não seja um objeto (<code>null</code>, um número ou um texto).</li>
+    <li>O <code>validarPosicao</code> do <code>notify</code> usa as mensagens do <code>twserver</code>, como <code>row position is negative</code> e <code>position is missing column</code>.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (<code>draw</code> sem <code>game</code> dá 400, coordenada negativa dá 400, <code>column</code> em falta dá 400, corpo <code>[]</code> dá 400, senha errada no <code>leave</code> dá 401 e <code>update</code> com jogo inexistente dá 400).<br>
-Ficheiros: utilizadores.js, classificacoes.js, partidas.js.</p>
+<p class="teste">Teste: pedidos HTTP (<code>draw</code> sem <code>game</code>, coordenada negativa, fora do tabuleiro ou decimal, <code>column</code> em falta e corpo <code>null</code> dão 400; senha errada dá 401; jogo inexistente dá 400).<br>
+Ficheiros: utilizadores.js, classificacoes.js, partidas.js; na simplificação de 09/12 entrou o <code>verificarPedido</code> no lugar do <code>validarCredenciais</code>.</p>
 
 
 <h2>5. Utilizadores e classificações em JSON com <code>fs</code></h2>
-<p>Os utilizadores (em <code>utilizadores.json</code>) e as classificações por grupo (em <code>classificacoes.json</code>) passaram a ser carregados no arranque do servidor com <code>fs.readFileSync</code> e gravados com <code>fs.writeFile</code> sempre que há um novo registo ou um jogo atualizado. Se os ficheiros ainda não existirem, começa com objetos vazios.</p>
+<p>Os utilizadores (<code>utilizadores.json</code>) e as classificações por grupo (<code>classificacoes.json</code>) são lidos no arranque com <code>fs.readFileSync</code> e gravados com <code>fs.writeFile</code> sempre que há um registo novo ou um jogo acaba. Se os ficheiros ainda não existirem, começa-se com objetos vazios.</p>
 <pre>const FICHEIRO = __dirname + <span class="s">'/utilizadores.json'</span>;
 
 function carregar() {
@@ -201,222 +183,199 @@ const utilizadores = carregar();
 
 function guardar() {
     fs.writeFile(FICHEIRO, JSON.stringify(utilizadores), erro =&gt; {
-        if (erro) console.error(<span class="s">'Erro ao gravar utilizadores:'</span>, erro);
+        if (erro) console.log(<span class="s">'Erro ao gravar utilizadores: '</span> + erro.message);
     });
 }</pre>
 <ul>
-    <li>Usa-se <code>__dirname</code> para os ficheiros ficarem junto ao código do servidor mesmo que o <code>node</code> seja lançado a partir de outra pasta.</li>
-    <li>Os ficheiros são lidos apenas uma vez ao arrancar e escritos de forma assíncrona com <code>fs.writeFile</code> a cada alteração, como nos exemplos das aulas.</li>
-    <li>Os jogos a decorrer ficam só em memória, pois terminam ao fim de 2 minutos se ninguém jogar.</li>
+    <li>O <code>__dirname</code> deixa os ficheiros junto ao código do servidor, mesmo que o <code>node</code> seja lançado de outra pasta.</li>
+    <li>O <code>try/catch</code> serve para a primeira vez, quando o ficheiro ainda não existe e o <code>readFileSync</code> dá erro.</li>
+    <li>Os jogos a decorrer ficam só em memória e são apagados quando acabam.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (registo e vitória gravados em disco, limpeza do <code>require.cache</code> para simular reinício do servidor, confirmação de que o login e o ranking continuam disponíveis após reiniciar).<br>
+<p class="teste">Teste: pedidos HTTP antes e depois de reiniciar o servidor (o login e o ranking continuam iguais).<br>
 Ficheiros: utilizadores.js, classificacoes.js.</p>
 
 
 <h2>6. <code>join</code> a emparelhar por grupo, com o <code>game</code> em MD5</h2>
-<p>Em <code>partidas.js</code>, o <code>join</code> autentica o jogador e procura um jogo à espera no mesmo grupo. Se não houver ninguém, gera um identificador MD5 a partir do nick, grupo, hora e sequência e deixa o jogo em espera; quando chega o segundo jogador do grupo, emparelha os dois no mesmo <code>game</code>, atribui <code>Blue</code> ao inicial e <code>Red</code> ao segundo e prepara o tabuleiro inicial.</p>
-<pre>function gerarId(nick, group) {
-    sequencia++;
-    return crypto.createHash(<span class="s">'md5'</span>)
-        .update(nick + <span class="s">':'</span> + group + <span class="s">':'</span> + Date.now() + <span class="s">':'</span> + sequencia)
-        .digest(<span class="s">'hex'</span>);
+<p>Em <code>partidas.js</code>, o <code>join</code> autentica o jogador e procura um jogo à espera no mesmo grupo. Se não houver nenhum, cria um jogo com um <code>game</code> em MD5 (feito com o nick, o grupo e a hora) e deixa-o à espera. Quando chega o segundo jogador, junta os dois no mesmo <code>game</code>, com <code>Blue</code> para o inicial e <code>Red</code> para o segundo, e envia o primeiro estado.</p>
+<pre>const pendente = espera[dados.group];
+<span class="c">// quem já está à espera (por exemplo, depois de recarregar a página) recebe o mesmo jogo</span>
+if (pendente &amp;&amp; pendente.initial === dados.nick)
+    return responder(response, 200, { game: pendente.id });
+
+if (pendente) {
+    delete espera[dados.group];
+    pendente.players = {};
+    pendente.players[pendente.initial] = <span class="s">'Blue'</span>;
+    pendente.players[dados.nick] = <span class="s">'Red'</span>;
+    responder(response, 200, { game: pendente.id });
+    enviar(pendente, estado(pendente));
+    reiniciarTemporizador(pendente); <span class="c">// ponto 10</span>
+    return;
 }
-
-function join(dados, response, responder) {
-    if (!validarCredenciais(dados, validarGrupo, response, responder)) return;
-
-    const pendente = espera[dados.group];
-    if (pendente) {
-        if (pendente.initial === dados.nick)
-            return responder(response, 400, { error: <span class="s">'Already waiting for an opponent'</span> });
-
-        delete espera[dados.group];
-        pendente.players = { [pendente.initial]: <span class="s">'Blue'</span>, [dados.nick]: <span class="s">'Red'</span> };
-        pendente.turn = pendente.initial;
-        pendente.pieces = pecasIniciais();
-        return responder(response, 200, { game: pendente.id });
-    }
-    <span class="c">// ... cria o jogo em espera em jogos[id] e espera[dados.group], e devolve { game: id }</span>
-}</pre>
+<span class="c">// ... cria o jogo (id, tabuleiro, initial, turn, ...) e guarda-o em jogos e em espera</span></pre>
 <ul>
-    <li>Cada grupo tem a sua fila de espera própria (<code>espera[group]</code>), pelo que jogadores de grupos diferentes nunca são emparelhados.</li>
-    <li>O primeiro jogador fica como <code>initial</code> (peças <code>Blue</code>, em baixo) e tem a primeira vez (<code>turn</code>).</li>
-    <li>Impede-se que o mesmo jogador faça <code>join</code> contra si próprio enquanto está à espera.</li>
+    <li>Cada grupo tem a sua fila de espera (<code>espera[group]</code>), por isso jogadores de grupos diferentes nunca são emparelhados.</li>
+    <li>O jogador inicial tem as azuis, que começam em baixo, e é o primeiro a jogar.</li>
+    <li>Se o mesmo jogador voltar a fazer <code>join</code> enquanto espera, recebe o mesmo <code>game</code>. Antes recebia um erro e ficava bloqueado se recarregasse a página.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (primeiro jogador recebe hash MD5 de 32 carateres e fica em espera, mesmo nick bloqueado com 400, grupo 16 não emparelha com 15, segundo jogador no grupo 15 recebe o mesmo <code>game</code> com <code>players</code> e <code>pieces</code> inicializados).<br>
+<p class="teste">Teste: pedidos HTTP (o <code>game</code> tem 32 carateres hexadecimais, o segundo jogador recebe o mesmo, grupos diferentes não emparelham, o mesmo nick na espera recebe o mesmo <code>game</code>) e o mesmo com a página recarregada no Chrome.<br>
 Ficheiros: partidas.js.</p>
 
 
 <h2>7. <code>update</code> com Server-Sent Events</h2>
-<p>O pedido GET <code>/update?nick=...&amp;game=...</code> valida se o jogo existe e se o jogador pertence à partida, abre uma ligação <i>Server-Sent Events</i> com <code>Content-Type: text/event-stream</code> e guarda o objeto <code>response</code> em <code>jogo.ligacoes</code>. Sempre que algo muda no jogo, <code>enviar</code> escreve uma linha <code>data: JSON\n\n</code> para todos os clientes ligados.</p>
-<pre>const CABECALHOS_SSE = {
-    <span class="s">'Content-Type'</span>: <span class="s">'text/event-stream'</span>,
-    <span class="s">'Cache-Control'</span>: <span class="s">'no-cache'</span>,
-    <span class="s">'Access-Control-Allow-Origin'</span>: <span class="s">'*'</span>,
-    <span class="s">'Connection'</span>: <span class="s">'keep-alive'</span>
-};
-
-function update(query, request, response, responder) {
-    <span class="c">// ... valida nick, game e pertença ao jogo (400 Invalid game reference se falhar)</span>
+<p>O pedido <code>GET /update?nick=...&amp;game=...</code> verifica se o jogo existe e se o jogador faz parte dele. Depois abre uma ligação <i>Server-Sent Events</i> (<code>Content-Type: text/event-stream</code>) e guarda o <code>response</code> em <code>jogo.ligacoes</code>. Sempre que o jogo muda, o <code>enviar</code> escreve <code>data: JSON</code> e uma linha vazia em todas as ligações do jogo.</p>
+<pre>function update(query, request, response) {
+    <span class="c">// ... valida nick e game (400 «Invalid game reference» se o jogo não existir)</span>
     response.writeHead(200, CABECALHOS_SSE);
     jogo.ligacoes.push(response);
     request.on(<span class="s">'close'</span>, () =&gt; {
         const i = jogo.ligacoes.indexOf(response);
-        if (i !== -1) jogo.ligacoes.splice(i, 1);
+        if (i &gt; -1) jogo.ligacoes.splice(i, 1);
     });
-    <span class="c">// O segundo jogador só abre o update depois do join, pelo que precisa logo do estado inicial</span>
-    if (jogo.players) response.write(<span class="s">'data: '</span> + JSON.stringify(estadoAtual(jogo)) + <span class="s">'\n\n'</span>);
+    <span class="c">// o segundo jogador abre o update depois do join, por isso precisa logo do estado</span>
+    if (jogo.players) response.write(<span class="s">'data: '</span> + JSON.stringify(estado(jogo)) + <span class="s">'\n\n'</span>);
+}
+
+function enviar(jogo, dados) {
+    const mensagem = <span class="s">'data: '</span> + JSON.stringify(dados) + <span class="s">'\n\n'</span>;
+    for (const ligacao of jogo.ligacoes) ligacao.write(mensagem);
 }</pre>
 <ul>
-    <li>No <code>update</code> não se chama <code>response.end()</code> ao ligar: a ligação mantém-se aberta até ao fim do jogo ou até o cliente fechar o <code>EventSource</code> (evento <code>close</code>).</li>
-    <li>Quando o segundo jogador faz <code>join</code>, o servidor envia o primeiro estado aos clientes já ligados; como o segundo jogador só abre o <code>update</code> depois de receber o <code>game</code>, o servidor envia-lhe logo o estado atual ao abrir a ligação.</li>
-    <li>No fim do jogo, <code>fecharLigacoes</code> termina todos os streams depois de enviar o <code>winner</code>. Tanto <code>enviar</code> como <code>fecharLigacoes</code> percorrem uma cópia (<code>[...jogo.ligacoes]</code>) para um fecho imediato do primeiro cliente não saltar o segundo durante o ciclo.</li>
+    <li>No <code>update</code> não se chama <code>response.end()</code>: a ligação fica aberta até ao fim do jogo, ou até o cliente fechar o <code>EventSource</code> (evento <code>close</code>).</li>
+    <li>Todos os updates de jogada saem da função <code>estado</code>: <code>position</code>, <code>selected</code>, <code>pieces</code>, <code>initial</code>, <code>turn</code>, <code>players</code> e <code>acceptedDraw</code>.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (primeiro jogador abre SSE e fica em espera sem eventos, segundo jogador entra no grupo 15 e o primeiro recebe o início, segundo jogador abre SSE e recebe logo o estado, <code>close</code> remove a ligação e nick/jogo inválidos dão 400).<br>
+<p class="teste">Teste: pedidos HTTP (o primeiro jogador fica à espera sem eventos, recebe o estado quando chega o segundo, o segundo recebe-o ao ligar, e um nick ou jogo inválido dá 400).<br>
 Ficheiros: partidas.js.</p>
 
 
 <h2>8. <code>notify</code> com as regras: vez, sopro e capturas múltiplas</h2>
-<p>A classe <code>Tabuleiro</code> passou para <code>regras.js</code> (mantendo também no <code>jogo.js</code> para o modo contra o computador), e o <code>notify</code> em <code>partidas.js</code> valida cada clique por fases: sopro opcional, seleção da peça, movimento simples ou saltos sucessivos, e clique final na última casa. O tabuleiro oficial (<code>pieces</code>) só muda quando a jogada termina.</p>
-<pre>if (jogo.visitadas) {
-    if (igual(p, jogo.selecionada)) {
-        const podiaContinuar = jogo.tabTurno.capturas(p.l, p.c, jogo.visitadas).length &gt; 0;
-        responder(response, 200, {});
-        return terminarJogada(jogo, p, dados.position, podiaContinuar ? [p] : [], dados.nick, cor);
-    }
-    const salto = jogo.tabTurno.capturas(jogo.selecionada.l, jogo.selecionada.c, jogo.visitadas)
-        .find(m =&gt; igual(m.para, p));
-    if (!salto) return responder(response, 400, { error: <span class="s">'Invalid capture move'</span> });
-    <span class="c">// ... aplica o salto em tabTurno, junta a visitadas e selected e envia update sem mudar a vez</span>
+<p>A classe <code>Tabuleiro</code> está em <code>regras.js</code> (e também no <code>jogo.js</code>, para o jogo contra o computador). Cada <code>notify</code> é uma casa clicada. Depois de validar o pedido, a função <code>jogar</code> escolhe o passo pela ordem do <code>Jogo.clicar</code> do cliente. Cada passo é uma função curta que devolve a mensagem de erro, ou nada se a casa é válida.</p>
+<pre>function jogar(jogo, p) {
+    const cor = jogo.turn === jogo.initial ? BRANCO : PRETO;
+    const casa = jogo.tab.casas[p.l][p.c];
+    if (jogo.visitadas) return continuarCaptura(jogo, p); <span class="c">// outro salto ou a última casa outra vez</span>
+    if (casa === cor) return escolherPeca(jogo, p); <span class="c">// escolher ou largar a peça</span>
+    if (casa === null) return moverPeca(jogo, cor, p); <span class="c">// movimento simples ou primeiro salto</span>
+    return soprarPeca(jogo, p); <span class="c">// peça do adversário</span>
+}
+
+function notify(dados, response) {
+    <span class="c">// ... verificarPedido, validarPosicao, jogo começado e vez certa (400 se falhar)</span>
+    const erroJogada = jogar(jogo, { l: dados.position.row, c: dados.position.column });
+    if (erroJogada) return responder(response, 400, { error: erroJogada });
+    responder(response, 200, {});
+    jogo.position = dados.position;
+
+    <span class="c">// a meio de uma captura o jogo nunca acaba: só quando se repete a última casa</span>
+    const fim = jogo.visitadas ? null : vencedor(jogo);
+    if (fim === null) return enviar(jogo, estado(jogo));
+    jogo.pieces = paraPecas(jogo.tab);
+    terminar(jogo, fim, estado(jogo));
 }</pre>
 <ul>
-    <li>O jogador inicial (<code>Blue</code>) joga com as <code>BRANCO</code> em baixo no <code>Tabuleiro</code> e sobe; o segundo (<code>Red</code>) joga com as <code>PRETO</code> em cima e desce.</li>
-    <li>Usa-se uma cópia de trabalho (<code>tabTurno</code>) durante a jogada para remover a peça soprada e as peças saltadas sem alterar o <code>pieces</code> oficial até ao fim da jogada.</li>
-    <li>Se o jogador não capturar quando podia (ou parar uma captura múltipla a meio), o servidor guarda as peças candidatas em <code>jogo.soprar</code> para a jogada seguinte do adversário.</li>
-    <li>Quando o adversário fica sem peças ou sem jogadas (e sem sopro disponível), <code>terminarJogada</code> envia o último <code>pieces</code> e o <code>winner</code> e fecha as ligações.</li>
+    <li>O jogador inicial joga com as <code>BRANCO</code> do <code>Tabuleiro</code>, que sobem, e o segundo com as <code>PRETO</code>, que descem.</li>
+    <li>Cada jogo tem um só <code>Tabuleiro</code>. O <code>pieces</code> só é atualizado no fim de cada jogada (<code>mudarVez</code>), como no <code>twserver</code>, e por isso não é preciso uma cópia.</li>
+    <li>Se o jogador não capturar quando podia, ou parar uma captura a meio, as peças que podem ser sopradas ficam em <code>jogo.soprar</code> para a vez do adversário.</li>
+    <li>O <code>vencedor</code> diz quem ganhou: perde quem fica sem peças ou, tendo a vez, não pode jogar nem soprar.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (erro fora da vez, selecionar e largar peça, casa ocupada, movimento simples, captura terminada ao repetir a última casa, sopro válido e inválido, e vitória ao capturar a última peça com fecho automático do SSE).<br>
-Ficheiros: regras.js, partidas.js.</p>
+<p class="teste">Teste: 3000 jogos simulados (cerca de 345 mil jogadas) comparados com as regras escritas de novo a partir do enunciado: o servidor recusa todos os sopros e destinos inválidos e acaba os jogos ao mesmo tempo. Também os exemplos do enunciado por HTTP.<br>
+Ficheiros: regras.js, partidas.js; na simplificação de 09/12, partidas.js (+192 −266) e regras.js (+12 −26).</p>
 
 
 <h2>9. <code>leave</code> e <code>draw</code></h2>
-<p>O pedido <code>leave</code> termina o jogo imediatamente: se ainda estiver em espera, remove-o da fila de espera do grupo e envia <code>winner: null</code>; se já estiver a decorrer, dá a vitória ao adversário. O pedido <code>draw</code> funciona mesmo fora da vez e junta o nick a <code>acceptedDraw</code>: após o primeiro envio avisa os jogadores, e quando os dois tiverem aceitado termina com <code>winner: null</code>.</p>
-<pre>function desistir(jogo, nick) {
+<p>O <code>leave</code> acaba o jogo logo. Na espera, tira-o da fila do grupo e envia <code>winner: null</code>. Com o jogo a decorrer, dá a vitória ao adversário. O <code>draw</code> funciona mesmo fora da vez e junta o nick ao <code>acceptedDraw</code>. Quando os dois tiverem aceitado, o jogo acaba com <code>winner: null</code>.</p>
+<pre>function leave(dados, response) {
+    const jogo = verificarPedido(dados, response);
+    if (!jogo) return;
+    responder(response, 200, {});
     if (!jogo.players) {
-        if (espera[jogo.group] === jogo) delete espera[jogo.group];
-        return finalizar(jogo, null);
+        delete espera[jogo.group];
+        return terminar(jogo, null, {});
     }
-    finalizar(jogo, adversarioDe(jogo, nick));
+    terminar(jogo, adversarioDe(jogo, dados.nick), {});
 }
 
-function draw(dados, response, responder) {
-    <span class="c">// ... valida credenciais, existência do jogo e que já começou</span>
+function draw(dados, response) {
+    <span class="c">// ... verificarPedido e jogo começado (400 se ainda não houver adversário)</span>
     if (!jogo.acceptedDraw.includes(dados.nick)) jogo.acceptedDraw.push(dados.nick);
     responder(response, 200, {});
-
-    if (jogo.acceptedDraw.length === 2)
-        return finalizar(jogo, null, { acceptedDraw: [...jogo.acceptedDraw] });
-
-    enviar(jogo, { acceptedDraw: [...jogo.acceptedDraw] });
+    if (jogo.acceptedDraw.length === 2) return terminar(jogo, null, estado(jogo));
+    enviar(jogo, estado(jogo));
 }</pre>
 <ul>
-    <li>O pedido <code>draw</code> antes de haver adversário devolve 400 (<code>Game has not started yet</code>).</li>
-    <li>Se o mesmo jogador enviar <code>draw</code> duas vezes seguidas, o nick não é duplicado no array <code>acceptedDraw</code>.</li>
+    <li>Um <code>draw</code> antes de haver adversário dá 400 («Game has not started yet»).</li>
+    <li>Se o mesmo jogador enviar <code>draw</code> duas vezes, o nick não fica repetido no <code>acceptedDraw</code>.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (saída na espera liberta o grupo e envia <code>winner: null</code>, <code>draw</code> na espera dá 400, desistência a meio dá vitória ao adversário, <code>draw</code> fora da vez e empate após aceitação dos dois).<br>
+<p class="teste">Teste: pedidos HTTP (sair na espera envia <code>winner: null</code>, desistir a meio dá a vitória ao adversário, empate depois de os dois aceitarem) e no Chrome com dois jogadores.<br>
 Ficheiros: partidas.js.</p>
 
 
 <h2>10. Timeout de 2 minutos com <code>leave</code> automático</h2>
-<p>Em <code>partidas.js</code>, cada partida tem um <code>setTimeout</code> de 2 minutos (<code>TEMPO_LIMITE</code>) que arranca no emparelhamento e é reiniciado sempre que a vez muda. Se o tempo esgotar sem a jogada terminar, o servidor executa um <code>desistir</code> automático sobre quem tem a vez, dando a vitória ao adversário. Quando o jogo acaba por qualquer motivo, o <code>finalizar</code> limpa o temporizador com <code>clearTimeout</code>.</p>
+<p>Cada jogo tem um <code>setTimeout</code> de 2 minutos (<code>TEMPO_LIMITE</code>), que começa quando aparece o adversário e recomeça sempre que a vez muda. Se acabar, é como se quem tem a vez fizesse <code>leave</code>: ganha o adversário. Quando o jogo acaba por outro motivo, o <code>terminar</code> cancela-o com <code>clearTimeout</code>.</p>
 <pre>const TEMPO_LIMITE = 2 * 60 * 1000; <span class="c">// 2 minutos por jogada</span>
 
 function reiniciarTemporizador(jogo) {
     clearTimeout(jogo.temporizador);
-    jogo.temporizador = setTimeout(() =&gt; {
-        if (!jogo.terminado) desistir(jogo, jogo.turn);
-    }, TEMPO_LIMITE);
-}
-
-function finalizar(jogo, vencedor, extra = {}) {
-    jogo.terminado = true;
-    clearTimeout(jogo.temporizador);
-    jogo.temporizador = null;
-    enviar(jogo, Object.assign(extra, { winner: vencedor }));
-    fecharLigacoes(jogo);
+    jogo.temporizador = setTimeout(() =&gt; terminar(jogo, adversarioDe(jogo, jogo.turn), {}),
+                                   TEMPO_LIMITE);
 }</pre>
 <ul>
-    <li>O temporizador só arranca depois de aparecer o segundo jogador (não há timeout durante a espera).</li>
-    <li>Mudar a vez reinicia os 2 minutos do zero; terminar por vitória, empate ou desistência cancela o temporizador para não disparar depois do fim.</li>
+    <li>Não há timeout durante a espera, só depois de aparecer o segundo jogador.</li>
+    <li>O <code>mudarVez</code> chama o <code>reiniciarTemporizador</code>, por isso cada jogador tem 2 minutos por jogada.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com <code>mock.timers</code> (119 s sem jogar não termina, jogada reinicia a contagem para mais 120 s, e ao completar 120 s sem resposta o jogador da vez perde automaticamente e o SSE fecha).<br>
+<p class="teste">Teste: cópia do servidor com o limite a 1,5 s (a vez muda, 1,5 s depois ganha o adversário, a ligação fecha e um <code>leave</code> a seguir dá «Invalid game reference»).<br>
 Ficheiros: partidas.js.</p>
 
 
 <h2>11. Ranking atualizado no fim de cada jogo</h2>
-<p>Em <code>finalizar</code> (<code>partidas.js</code>), sempre que termina uma partida com dois jogadores (por vitória, desistência, tempo esgotado ou empate), chama-se <code>classificacoes.registarJogo</code> para somar +1 jogo aos dois jogadores, +1 vitória ao vencedor (se não for empate) e gravar em <code>classificacoes.json</code>. A saída na espera não conta para o ranking.</p>
-<pre>function finalizar(jogo, vencedor, extra = {}) {
-    if (jogo.terminado) return;
-    jogo.terminado = true;
+<p>Todos os jogos acabam no <code>terminar</code>, seja por vitória, desistência, tempo esgotado ou empate. Se havia dois jogadores, chama <code>classificacoes.registarJogo</code>, que soma um jogo aos dois e uma vitória ao vencedor e grava o <code>classificacoes.json</code>. Depois envia o <code>winner</code>, fecha as ligações e apaga o jogo.</p>
+<pre>function terminar(jogo, vencedor, dados) {
     clearTimeout(jogo.temporizador);
-    jogo.temporizador = null;
+    delete jogos[jogo.id];
     if (jogo.players) {
-        const [j1, j2] = Object.keys(jogo.players);
-        classificacoes.registarJogo(jogo.group, j1, j2, vencedor);
+        const nicks = Object.keys(jogo.players);
+        classificacoes.registarJogo(jogo.group, nicks[0], nicks[1], vencedor);
     }
-    enviar(jogo, Object.assign(extra, { winner: vencedor }));
-    fecharLigacoes(jogo);
+    dados.winner = vencedor;
+    enviar(jogo, dados);
+    for (const ligacao of jogo.ligacoes) ligacao.end();
 }</pre>
 <ul>
-    <li>A guarda <code>if (jogo.terminado) return</code> evita atualizar o ranking duas vezes se o jogo já tiver terminado.</li>
-    <li>Quando <code>jogo.players</code> é <code>null</code> (saída antes de emparelhar), o ranking não é alterado.</li>
-    <li>Nos empates (<code>vencedor === null</code>), ambos ganham +1 jogo e 0 vitórias.</li>
+    <li>Como o jogo é apagado de <code>jogos</code>, um pedido a um jogo que já acabou dá «Invalid game reference», e o resultado nunca é registado duas vezes.</li>
+    <li>Sair na espera (<code>players</code> a <code>null</code>) não conta para o ranking. Num empate (<code>vencedor</code> a <code>null</code>) os dois somam um jogo e nenhuma vitória.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (saída na espera deixa o ranking vazio, desistência soma 1 vitória e 1 jogo, empate soma 1 jogo a ambos e o <code>/ranking</code> devolve os dois jogadores ordenados).<br>
+<p class="teste">Teste: pedidos HTTP (empate soma um jogo aos dois, desistência soma uma vitória ao adversário, e o <code>ranking</code> mostra-os ordenados) e o ranking de 3000 jogos simulados.<br>
 Ficheiros: partidas.js.</p>
 
 
 <h2>12. Servir os ficheiros estáticos (valorização)</h2>
-<p>Os pedidos GET que não são <code>/update</code> passam por <code>servirEstatico</code> em <code>index.js</code>. Uma lista explícita (<code>ESTATICOS</code>) restringe os caminhos permitidos a <code>/</code>, <code>/index.html</code>, <code>/estilos.css</code> e <code>/jogo.js</code>, lê o ficheiro com <code>fs.readFile</code> usando <code>path.normalize</code> e <code>path.join</code>, e responde com o <code>Content-Type</code> correspondente.</p>
-<pre>const ESTATICOS = {
-    <span class="s">'/'</span>: <span class="s">'index.html'</span>,
-    <span class="s">'/index.html'</span>: <span class="s">'index.html'</span>,
-    <span class="s">'/estilos.css'</span>: <span class="s">'estilos.css'</span>,
-    <span class="s">'/jogo.js'</span>: <span class="s">'jogo.js'</span>
-};
-
-function servirEstatico(caminho, response) {
-    if (!Object.hasOwn(ESTATICOS, caminho))
-        return responder(response, 404, { error: <span class="s">'Unknown GET request'</span> });
-
-    const ficheiro = path.normalize(ESTATICOS[caminho]);
-    const destino = path.join(__dirname, ficheiro);
-    const tipo = TIPOS[path.extname(ficheiro)];
-
-    fs.readFile(destino, (erro, conteudo) =&gt; {
+<p>Os pedidos GET que não são <code>/update</code> vão para <code>servirEstatico</code>, no <code>index.js</code>. Só se servem os caminhos da lista <code>ESTATICOS</code> (<code>/</code>, <code>/index.html</code>, <code>/estilos.css</code> e <code>/jogo.js</code>). O ficheiro é lido com <code>fs.readFile</code> e enviado com o <code>Content-Type</code> da sua extensão.</p>
+<pre>function servirEstatico(caminho, response) {
+    const ficheiro = ESTATICOS[caminho];
+    if (!ficheiro) return responder(response, 404, { error: <span class="s">'Unknown GET request'</span> });
+    fs.readFile(__dirname + <span class="s">'/'</span> + ficheiro, (erro, conteudo) =&gt; {
         if (erro) return responder(response, 404, { error: <span class="s">'Unknown GET request'</span> });
-        response.writeHead(200, { <span class="s">'Content-Type'</span>: tipo, <span class="s">'Access-Control-Allow-Origin'</span>: <span class="s">'*'</span> });
+        response.writeHead(200, { <span class="s">'Content-Type'</span>: TIPOS[ficheiro.split(<span class="s">'.'</span>)[1]] });
         response.end(conteudo);
     });
 }</pre>
 <ul>
-    <li>Como apenas os caminhos em <code>ESTATICOS</code> são aceites, nunca é possível ler <code>utilizadores.json</code>, <code>classificacoes.json</code>, o código do servidor nem ficheiros fora da pasta.</li>
-    <li>Inclui <code>; charset=utf-8</code> nos tipos MIME para garantir a acentuação correta em português.</li>
-    <li>Pedidos GET para qualquer outro caminho devolvem 404 (<code>Unknown GET request</code>), seguindo o enunciado.</li>
+    <li>Como só se aceitam os caminhos da lista, nunca se pode ler o <code>utilizadores.json</code>, o <code>classificacoes.json</code>, o código do servidor nem ficheiros fora da pasta.</li>
+    <li>Os tipos MIME têm <code>; charset=utf-8</code>, para os acentos aparecerem bem.</li>
 </ul>
-<p class="teste">Teste: simulação em Node (<code>/</code>, <code>/grupo15/index.html</code>, <code>/estilos.css</code> e <code>/jogo.js</code> respondem 200 com os tipos MIME certos; pedidos a <code>/utilizadores.json</code>, <code>/index.js</code>, <code>/partidas.js</code> e caminhos fora da pasta devolvem 404).<br>
+<p class="teste">Teste: pedidos HTTP (<code>/</code>, <code>/grupo15/</code>, <code>/estilos.css</code> e <code>/jogo.js</code> dão 200; <code>/utilizadores.json</code>, <code>/index.js</code> e caminhos com <code>..</code> dão 404) e a página aberta no Chrome a partir do servidor.<br>
 Ficheiros: index.js.</p>
 
 
 <h2>14. <code>jogo.js</code> a usar o servidor do grupo</h2>
-<p>Em <code>jogo.js</code>, a constante <code>SERVIDOR</code> passou a apontar para o servidor do grupo 15 (<code>http://twserver.alunos.dcc.fc.up.pt/grupo15/</code>), mantendo <code>GRUPO = 15</code>. O <code>README.md</code> foi atualizado com a lista dos módulos do servidor e o comando para arrancar localmente.</p>
+<p>Em <code>jogo.js</code>, a constante <code>SERVIDOR</code> aponta para o servidor do grupo 15 (<code>http://twserver.alunos.dcc.fc.up.pt/grupo15/</code>), com <code>GRUPO = 15</code>. O <code>README.md</code> tem a lista dos módulos do servidor e o comando para o arrancar localmente.</p>
 <pre>const SERVIDOR = <span class="s">'http://twserver.alunos.dcc.fc.up.pt/grupo15/'</span>;
 const GRUPO = 15; <span class="c">// número do grupo na pauta, para só emparelhar com jogadores do grupo</span></pre>
 <ul>
-    <li>Todos os pedidos <code>fetch</code> e o <code>EventSource</code> usam <code>SERVIDOR</code>, pelo que o cliente passa a falar diretamente com o servidor do grupo em qualquer rede.</li>
-    <li>Os pontos 13 (publicação no <code>twserver-be</code> por SSH/SCP na porta 8115), 15 (submissão do ZIP no Mooshak até 11/12) e 16 (marcação da apresentação no calendário) ficam por executar fora do repositório.</li>
+    <li>Todos os <code>fetch</code> e o <code>EventSource</code> usam <code>SERVIDOR</code>, por isso o cliente fala com o servidor do grupo em qualquer rede.</li>
+    <li>Ficam por fazer fora do repositório os pontos 13 (publicar no <code>twserver-be</code> na porta 8115), 15 (ZIP no Mooshak até 11/12) e 16 (marcar a apresentação).</li>
 </ul>
-<p class="teste">Teste: simulação ponta a ponta em Node com dois clientes <code>jogo.js</code> ligados ao <code>tratarPedido</code> de <code>index.js</code> (login, <code>join</code>, <code>update</code>, movimento simples, captura terminada repetindo a última casa, empate fora da vez, desistência e tabela <code>ranking</code>).<br>
+<p class="teste">Teste: dois jogadores no Chrome, com uma cópia do <code>jogo.js</code> a apontar para o servidor local (login, <code>join</code>, jogos completos, empate, desistência e <code>ranking</code>).<br>
 Ficheiros: jogo.js, README.md.</p>
 
 </body>

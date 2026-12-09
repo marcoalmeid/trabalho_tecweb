@@ -1,5 +1,4 @@
-// Alquerque - 1ª entrega de Tecnologias Web
-// O jogador joga com as brancas (em baixo) e o computador com as pretas (em cima).
+// Alquerque (Tecnologias Web): contra o computador, o jogador tem as brancas (em baixo)
 
 const BRANCO = 'B';
 const PRETO = 'P';
@@ -19,8 +18,7 @@ function contem(lista, p) { return lista.some(q => igual(q, p)); }
 function aleatorio(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
 function dentro(l, c) { return l >= 0 && l < 5 && c >= 0 && c < 5; }
 
-// Direções das linhas que saem de (l, c): todas as posições têm horizontais e verticais,
-// e as posições com l + c par têm também diagonais
+// Direções das linhas que saem de (l, c): as posições com l + c par também têm diagonais
 function direcoes(l, c) {
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     if ((l + c) % 2 === 0) dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
@@ -29,8 +27,7 @@ function direcoes(l, c) {
 
 
 // ---------------- Tabuleiro ----------------
-// casas[l][c] é BRANCO, PRETO ou null (vazia). Uma posição é um objeto {l, c}.
-// Um passo é { de, para, capturada } e uma jogada é uma lista de passos.
+// casas[l][c] é BRANCO, PRETO ou null. Um passo é { de, para, capturada } e uma jogada é uma lista de passos
 
 class Tabuleiro {
     constructor() {
@@ -59,8 +56,7 @@ class Tabuleiro {
 
     contar(cor) { return this.posicoes(cor).length; }
 
-    // Movimentos simples: para uma posição vizinha vazia, sem andar para trás
-    // (por isso na última fila só se anda na horizontal)
+    // Movimentos simples: para uma posição vizinha vazia, sem andar para trás (na última fila, só na horizontal)
     movimentos(l, c) {
         const tras = this.casas[l][c] === BRANCO ? 1 : -1; // as brancas sobem, as pretas descem
         const lista = [];
@@ -72,8 +68,7 @@ class Tabuleiro {
         return lista;
     }
 
-    // Capturas: saltar sobre uma peça adversária para a posição vazia a seguir.
-    // Numa captura múltipla a peça não pode voltar às posições em `visitadas`
+    // Capturas: saltar sobre uma peça adversária, sem voltar às posições em `visitadas`
     capturas(l, c, visitadas = []) {
         const adversario = outraCor(this.casas[l][c]);
         const lista = [];
@@ -408,8 +403,7 @@ function pedido(nome, dados) {
 
 let animada = null; // casa de destino da peça que está a deslizar, escondida até a animação acabar
 
-// Desenha no Canvas a peça a deslizar em linha reta de `de` para `para`, uma vez por frame.
-// `cor` é a classe CSS da peça: 'branca', 'preta', 'azul' ou 'vermelha'
+// Desenha no Canvas a peça a deslizar de `de` para `para`. `cor` é a classe CSS da peça
 function deslizar(de, para, cor) {
     const tela = $('animacao');
     const ctx = tela.getContext('2d');
@@ -454,8 +448,7 @@ let vez = null;       // nick de quem tem a vez
 let pecas = null;     // pieces do último update, null enquanto não há adversário
 let selecao = [];     // selected do último update: a primeira casa é a da peça que se está a mover
 let propostas = [];   // último acceptedDraw: quem já propôs o empate
-// classificações contra o computador, por jogador e nível. Ficam no localStorage para não se perderem
-// ao fechar o navegador; da primeira vez o getItem dá null e começa-se com um objeto vazio
+// classificações contra o computador, por jogador e nível, guardadas no localStorage
 const resultados = JSON.parse(localStorage.getItem('classificacoes-alquerque')) || {};
 
 // Gera o tabuleiro na DOM: as linhas em SVG e uma div por cada posição
@@ -479,7 +472,7 @@ function criarTabuleiro() {
     }
     $('tabuleiro').appendChild(svg);
 
-    // Canvas da animação: fica por cima das linhas e por baixo das casas, que são criadas depois
+    // Canvas da animação: fica entre as linhas e as casas, que são criadas depois
     const tela = document.createElement('canvas');
     tela.id = 'animacao';
     tela.width = 340;
@@ -524,8 +517,7 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturave
     }
 }
 
-// Tabuleiro de um jogo online, como vem do servidor: pecas[l][c] é 'Blue', 'Red' ou null.
-// As casas do selected ({ row, column }) ficam destacadas
+// Tabuleiro online como vem do servidor ('Blue', 'Red' ou null), com as casas do selected destacadas
 function desenharOnline(pecas, selecionadas) {
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
@@ -629,8 +621,7 @@ function juntar() {
         .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
-// Os updates de cada clique trazem pieces, selected, turn e players, e os do empate o acceptedDraw.
-// O pieces só muda no fim de cada jogada. O winner vem no fim, às vezes sozinho (desistência ou tempo esgotado)
+// Cada update traz o estado do jogo (o pieces só muda no fim de cada jogada) e, no fim, o winner
 function receberUpdate(dados) {
     if (dados.pieces) {
         // a vez mudou: a peça andou da primeira casa selecionada até à última casa clicada
@@ -652,7 +643,6 @@ function receberUpdate(dados) {
 
 // Mensagem do jogo online: de quem é a vez, a cor das peças e as propostas de empate
 function mostrarMensagem() {
-    // quem tem a vez e não joga em 2 minutos perde: o servidor faz um leave automático e manda o winner
     let texto = 'Vez de ' + vez + '.';
     if (vez === utilizador) {
         texto = 'É a sua vez (tem 2 minutos para jogar): clique na peça e depois no destino. '
@@ -685,8 +675,7 @@ function terminarOnline(vencedor) {
     else $('mensagem').textContent = 'Perdeu! Ganhou ' + vencedor + '.';
 }
 
-// O EventSource não dá a mensagem de erro do update. Se o servidor o recusar (por exemplo
-// "Invalid game reference"), a ligação fecha de vez; se só cair, o navegador volta a ligar sozinho
+// Se o servidor recusar o update, a ligação fecha de vez; se só cair, o navegador volta a ligar sozinho
 function erroUpdate() {
     if (fonte.readyState === EventSource.CONNECTING) {
         aviso('Perdeu-se a ligação ao servidor. A tentar de novo...');
@@ -696,8 +685,7 @@ function erroUpdate() {
     }
 }
 
-// Jogo online: cada clique numa casa é um notify, e é o servidor que aplica as regras.
-// Uma jogada é: peça a soprar (opcional), peça a mover, destino, outros saltos e a última casa outra vez
+// Jogo online: cada clique numa casa é um notify, e é o servidor que aplica as regras
 function clicarOnline(l, c) {
     if (!pecas) return aviso('Espere que apareça um adversário.');
     if (vez !== utilizador) return aviso('Espere pela jogada do adversário.');
@@ -713,7 +701,7 @@ function empateOnline() {
         .catch(() => aviso('Não foi possível contactar o servidor.'));
 }
 
-// leave: na espera só a cancela, com o jogo a decorrer dá a vitória ao adversário. O vencedor chega pelo update
+// leave: na espera cancela-a, com o jogo a decorrer dá a vitória ao adversário
 function desistirOnline() {
     pedido('leave', { nick: utilizador, password: senha, game: idJogo })
         .then(dados => aviso(dados.error || ''))

@@ -32,7 +32,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 2.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 03/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 09/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -84,7 +84,8 @@ $(<span class="s">'form-login'</span>).onsubmit = function (e) {
     <li><code>pedido</code> serve para todos os pedidos POST. O <code>fetch</code> devolve uma <i>Promise</i>, e o <code>.then</code> corre quando a resposta chega. <code>JSON.stringify</code> passa o objeto a texto e <code>resposta.json()</code> faz o contrário.</li>
     <li>Sem <code>Content-Type</code>, o pedido é «simples» para o CORS e o navegador não faz um <code>OPTIONS</code> antes. O servidor responde com <code>Access-Control-Allow-Origin: *</code>.</li>
     <li><code>e.preventDefault()</code> impede que o formulário recarregue a página. <code>{ nick, password }</code> é o mesmo que <code>{ nick: nick, password: password }</code>, com os nomes que o servidor espera.</li>
-    <li>Erros: com a senha errada, o servidor devolve 400 com <code>error</code> e a mensagem aparece na área de mensagens. Se o servidor estiver em baixo (devolve HTML) ou não houver rede, o <code>.catch</code> mostra «Não foi possível contactar o servidor.»</li>
+    <li>Erros: com a senha errada, o servidor devolve um código de erro com <code>error</code> e a mensagem aparece na área de mensagens. Se o servidor estiver em baixo (devolve HTML) ou não houver rede, o <code>.catch</code> mostra «Não foi possível contactar o servidor.»</li>
+    <li>Na fase 3, o <code>SERVIDOR</code> passou a ser o servidor do grupo, <code>http://twserver.alunos.dcc.fc.up.pt/grupo15/</code>. O resto não mudou.</li>
 </ul>
 <p class="teste">Teste: simulação em Node com um servidor falso (registo, senha errada, sair, servidor em baixo) e um pedido inválido ao servidor real.<br>
 Ficheiros: jogo.js (+26 −5).</p>
@@ -147,17 +148,16 @@ fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
 <span class="c">// ... onerror e onopen (ponto 7)</span>
 
 function receberUpdate(dados) {
-    <span class="c">// ... primeiro update e casa clicada (ponto 5)</span>
-    if (dados.turn) vez = dados.turn;
+    <span class="c">// ... guarda a vez e desenha o pieces e o selected (ponto 5)</span>
     if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
-    mostrarOnline(); <span class="c">// tabuleiro e mensagem com a vez (pontos 5 e 10)</span>
+    mostrarMensagem(); <span class="c">// mensagem com a vez (pontos 5 e 10)</span>
 }
 
 function terminarOnline(vencedor) {
     fonte.close();
     fonte = null;
     idJogo = null;
-    <span class="c">// ... desenha o último tabuleiro sem marcas e esquece o tabOnline (ponto 5)</span>
+    <span class="c">// ... desenha o último tabuleiro sem casas destacadas e esquece o pecas (ponto 5)</span>
     <span class="c">// ... esquece as propostas e desativa o empate e o Desistir (pontos 8 e 9)</span>
     $(<span class="s">'btn-iniciar'</span>).disabled = false;
     if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
@@ -174,63 +174,45 @@ function terminarOnline(vencedor) {
 Ficheiros: jogo.js (+22).</p>
 
 
-<h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e de cada casa clicada</h2>
-<p>O servidor só muda o <code>pieces</code> no fim de cada jogada. Durante a jogada, cada clique chega num update com o <code>position</code> (a casa clicada). A primeira versão desenhava o <code>pieces</code> tal como vinha, e por isso uma captura só aparecia no fim, de uma vez, e o sopro não se via. Agora a página guarda o jogo num <code>Tabuleiro</code> da 1.ª entrega (<code>tabOnline</code>) e aplica-lhe logo cada casa clicada, com as regras do <code>Jogo.clicar</code>. Assim o jogo online mostra o mesmo que o jogo contra o computador: os destinos a verde, as peças que se podem capturar e soprar, a mensagem com o passo seguinte e cada salto animado. As peças do jogador inicial começam em baixo e fazem de brancas no <code>Tabuleiro</code>. O <code>desenhar</code> recebe as classes CSS de cada cor, e por isso há duas classes novas, <code>.azul</code> e <code>.vermelha</code>.</p>
+<h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e do <code>selected</code></h2>
+<p>Cada update traz o <code>pieces</code>, que o servidor só muda no fim de cada jogada, e o <code>selected</code>, com as casas da jogada em curso. A página desenha os dois tal como vêm: as peças azuis e vermelhas e um contorno laranja nas casas do <code>selected</code>. As regras ficam todas no servidor, por isso online não há destinos a verde nem marcas de sopro, e a mensagem explica como se joga. As classes <code>.azul</code> e <code>.vermelha</code> são novas no CSS.</p>
 <pre>function receberUpdate(dados) {
-    if (dados.players &amp;&amp; !tabOnline) { <span class="c">// primeiro update: apareceu um adversário</span>
+    if (dados.pieces) {
+        <span class="c">// ... animação quando a vez muda (ponto 13)</span>
+        pecas = dados.pieces;
         jogadores = dados.players;
-        inicial = dados.initial;
         vez = dados.turn;
-        tabOnline = tabuleiroOnline(dados.pieces);
+        selecao = dados.selected || [];
+        desenharOnline(pecas, selecao);
     }
-    if (dados.position) {
-        const p = { l: dados.position.row, c: dados.position.column };
-        receberCasa(p, dados.turn !== vez, dados.pieces);
-    }
-    <span class="c">// ... vez, acceptedDraw e winner (pontos 4 e 8)</span>
-    mostrarOnline(); <span class="c">// desenha o tabOnline com as marcas e escreve a mensagem</span>
+    <span class="c">// ... acceptedDraw e winner (pontos 8 e 9)</span>
+    mostrarMensagem();
 }
 
-function receberCasa(p, mudouVez, pieces) {
-    const cor = vez === inicial ? BRANCO : PRETO; <span class="c">// cor de quem está a jogar</span>
-    if (mudouVez) {
-        <span class="c">// fim da jogada: o adversário pode soprar a peça que parou uma captura a meio,</span>
-        <span class="c">// ou, depois de um movimento simples, as que podiam ter capturado</span>
-        if (visitadasOnline) {
-            const podiaContinuar = tabOnline.capturas(p.l, p.c, visitadasOnline).length &gt; 0;
-            soprarOnline = podiaContinuar ? [p] : [];
-        } else {
-            soprarOnline = tabOnline.podemCapturar(cor).map(q =&gt; igual(q, selOnline) ? p : q);
+function desenharOnline(pecas, selecionadas) {
+    for (let l = 0; l &lt; 5; l++) {
+        for (let c = 0; c &lt; 5; c++) {
+            let classe = <span class="s">'casa'</span>;
+            if (pecas[l][c] === <span class="s">'Blue'</span>) classe += <span class="s">' azul'</span>;
+            if (pecas[l][c] === <span class="s">'Red'</span>) classe += <span class="s">' vermelha'</span>;
+            if (selecionadas.some(p =&gt; p.row === l &amp;&amp; p.column === c)) classe += <span class="s">' selecionada'</span>;
+            if (igual({ l, c }, animada)) classe += <span class="s">' escondido'</span>; <span class="c">// ponto 13</span>
+            casasDiv[l][c].className = classe;
         }
-        tabOnline = tabuleiroOnline(pieces);
-        selOnline = null;
-        visitadasOnline = null;
-    } else if (tabOnline.casas[p.l][p.c] === null) {
-        <span class="c">// salto de uma captura: a peça capturada está a meio caminho</span>
-        const meio = { l: (selOnline.l + p.l) / 2, c: (selOnline.c + p.c) / 2 };
-        tabOnline.aplicar({ de: selOnline, para: p, capturada: meio });
-        visitadasOnline = (visitadasOnline || [selOnline]).concat([p]);
-        selOnline = p;
-        soprarOnline = [];
-    } else if (tabOnline.casas[p.l][p.c] === cor) {
-        selOnline = igual(p, selOnline) ? null : p; <span class="c">// escolher ou largar a peça</span>
-    } else {
-        tabOnline.casas[p.l][p.c] = null; <span class="c">// soprou esta peça</span>
-        soprarOnline = [];
     }
 }</pre>
 <ul>
-    <li>O servidor recusa os cliques inválidos sem mandar update, por isso os que chegam são sempre válidos. Um clique numa casa vazia sem a vez mudar só pode ser um salto, porque um movimento simples muda logo a vez.</li>
-    <li>O sopro segue a regra do <code>Jogo.fazerPasso</code>, com a peça que se mexeu já na casa nova. Numa partida de teste no twserver, o servidor aceitou soprar as mesmas peças que a página marca e recusou as outras («you cannot blow this piece away!»).</li>
-    <li>No fim da jogada o <code>tabOnline</code> volta a ser feito a partir do <code>pieces</code>, que fica igual ao que já estava à vista. Os updates sem <code>position</code> (o do empate, por exemplo) não mexem no tabuleiro. As marcas só aparecem na vez do utilizador, e a cor dele aparece na mensagem («As suas peças são as azuis.»).</li>
-    <li>O <code>passos</code> e o <code>capturaveis</code> passaram do <code>Jogo</code> para o <code>Tabuleiro</code>, para servirem aos dois modos. O tabuleiro não roda: quem não começa joga do lado de cima.</li>
+    <li>O update que só traz o <code>winner</code> (desistência ou tempo esgotado) não tem <code>pieces</code>, e por isso não mexe no tabuleiro.</li>
+    <li>As casas do <code>selected</code> vêm no formato do servidor, <code>{ row, column }</code>, e o <code>some</code> vê se a casa <code>(l, c)</code> está entre elas.</li>
+    <li>O tabuleiro não roda: quem não começa joga do lado de cima. A cor das peças do utilizador aparece na mensagem («As suas peças são as azuis.»).</li>
+    <li>Entre 03/12 e 09/12, a página aplicava cada casa clicada a um <code>Tabuleiro</code> (<code>tabOnline</code>) para mostrar a jogada a meio, com destinos e sopro. Saiu porque repetia no navegador as regras que o servidor já aplica.</li>
 </ul>
-<p class="teste">Teste: partida no twserver com duas contas de teste (anular a seleção, movimento simples, captura, sopro inválido e válido, captura parada a meio e empate). Os updates gravados foram repetidos em Node com uma DOM falsa, do lado de cada jogador, e na página no Chrome. Também o exemplo do enunciado de soprar com captura múltipla, uma desistência e 60 jogos contra o computador.<br>
-Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js (+127 −46), index.html (+3 −3), README.md (+1).</p>
+<p class="teste">Teste: 8 jogos online no Chrome entre dois jogadores, com o servidor do grupo a correr localmente (cerca de 600 jogadas): o tabuleiro fica igual nas duas páginas e bate com as regras, a peça escolhida fica destacada e não aparece nenhuma marca.<br>
+Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js (+127 −46), index.html (+3 −3), README.md (+1); na simplificação de 09/12, jogo.js (+36 −95), index.html (+1 −1), README.md (+1 −1).</p>
 
 
 <h2>6. Um <code>notify</code> por clique, incluindo soprar e repetir a última casa</h2>
-<p>Durante um jogo online (com <code>idJogo</code> preenchido), um clique numa casa chama <code>clicarOnline</code> em vez do <code>Jogo</code> da 1.ª entrega. Cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. Desde a correção de 03/12, as peças que se podem soprar ficam marcadas como contra o computador (ponto 5), e os cliques fora da vez já não vão ao servidor.</p>
+<p>Durante um jogo online (com <code>idJogo</code> preenchido), um clique numa casa chama <code>clicarOnline</code> em vez do <code>Jogo</code> da 1.ª entrega. Cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. Desde a correção de 03/12, os cliques fora da vez já não vão ao servidor.</p>
 <pre>casa.onclick = () =&gt; {
     if (idJogo) clicarOnline(l, c);
     else if (jogo) jogo.clicar(l, c);
@@ -238,7 +220,7 @@ Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js
 };
 
 function clicarOnline(l, c) {
-    if (!tabOnline) return aviso(<span class="s">'Espere que apareça um adversário.'</span>);
+    if (!pecas) return aviso(<span class="s">'Espere que apareça um adversário.'</span>);
     if (vez !== utilizador) return aviso(<span class="s">'Espere pela jogada do adversário.'</span>);
     pedido(<span class="s">'notify'</span>, { nick: utilizador, password: senha, game: idJogo,
                        position: { row: l, column: c } })
@@ -248,7 +230,7 @@ function clicarOnline(l, c) {
 <ul>
     <li>O <code>onclick</code> de cada casa é criado dentro do ciclo que gera o tabuleiro. Como <code>l</code> e <code>c</code> são <code>let</code>, cada volta do ciclo tem variáveis novas, e por isso cada função se lembra da posição da sua casa (é uma <i>closure</i>).</li>
     <li>A posição vai no formato do servidor, <code>{ row, column }</code>. A resposta é <code>{}</code> ou <code>{ error }</code>, e <code>aviso(dados.error || '')</code> mostra o erro (por exemplo «not your turn to play») ou limpa o aviso.</li>
-    <li><code>tabOnline</code> só é preenchido no primeiro update, por isso <code>!tabOnline</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
+    <li><code>pecas</code> só é preenchido no primeiro update, por isso <code>!pecas</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).<br>
 Ficheiros: jogo.js (+12 −1), index.html (+1).</p>
@@ -288,7 +270,7 @@ Ficheiros: jogo.js (+13).</p>
 <span class="c">// no receberUpdate</span>
 if (dados.acceptedDraw) propostas = dados.acceptedDraw;
 
-<span class="c">// no mostrarOnline, depois do texto com a vez (ponto 10)</span>
+<span class="c">// no mostrarMensagem, depois do texto com a vez (ponto 10)</span>
 const adversarioPropos = propostas.length &gt; 0 &amp;&amp; !propostas.includes(utilizador);
 if (adversarioPropos) texto += <span class="s">' O adversário propôs empate.'</span>;
 else if (propostas.length &gt; 0) texto += <span class="s">' Propôs empate, falta o adversário aceitar.'</span>;
@@ -333,12 +315,11 @@ Ficheiros: jogo.js (+14 −1), index.html (+1).</p>
 
 <h2>10. Contar com o timeout de 2 minutos</h2>
 <p>Quem tem a vez e não joga em 2 minutos perde: o servidor faz um <code>leave</code> automático e manda aos dois o update com o <code>winner</code>, por exemplo <code>{"winner": "zp"}</code>. A página não precisa de contar o tempo, porque esse update já é tratado pelo <code>terminarOnline</code> (pontos 4 e 9), que fecha o <code>EventSource</code> e mostra o vencedor. O que faltava era avisar o jogador: a mensagem da sua vez passa a dizer que tem 2 minutos, e as instruções explicam o que acontece quando o tempo acaba.</p>
-<pre><span class="c">// no mostrarOnline (ponto 5)</span>
-<span class="c">// quem tem a vez e não joga em 2 minutos perde: o servidor faz um leave automático e manda o winner</span>
+<pre><span class="c">// no mostrarMensagem (ponto 5)</span>
 let texto = <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;
-if (minhaVez) {
-    texto = <span class="s">'É a sua vez (tem 2 minutos para jogar): escolha uma peça.'</span>;
-    <span class="c">// ... com peças para soprar, com a peça escolhida ou a meio de uma captura (ponto 5)</span>
+if (vez === utilizador) {
+    texto = <span class="s">'É a sua vez (tem 2 minutos para jogar): clique na peça e depois no destino. '</span>
+        + <span class="s">'Numa captura, clique nos saltos e outra vez na última casa para terminar.'</span>;
 }</pre>
 <ul>
     <li>Só a mensagem da vez do utilizador fala dos 2 minutos. O aviso só aparece a quem tem de jogar.</li>
@@ -402,27 +383,20 @@ Ficheiros: jogo.js (+9 −2), README.md (+1 −1).</p>
 
 
 <h2>13. Animação com Canvas</h2>
-<p>É a outra valorização: usar o Canvas para melhorar a apresentação, por exemplo com animações do movimento das peças. Agora, quando uma peça muda de casa, desliza em linha reta da origem até ao destino em 300 ms (<code>DURACAO</code>). A animação está no desenho do tabuleiro, por isso serve tanto contra o computador como online. O <code>desenhar</code> lê as peças que estão à vista antes de mudarem as classes (<code>pecasMostradas</code>), e no fim <code>animarJogada</code> compara-as com as novas. Se só uma peça chegou a uma casa nova, é animada desde a casa de onde saiu uma peça da mesma cor. O Canvas é criado no <code>criarTabuleiro</code>, entre as linhas e as casas, com 340×340 px: no CSS fica 20 px para fora do tabuleiro, para as peças das bordas caberem inteiras.</p>
-<pre>function animarJogada(antes) {
-    const depois = pecasMostradas();
-    const sairam = [];
-    const chegaram = [];
-    for (let l = 0; l &lt; 5; l++) {
-        for (let c = 0; c &lt; 5; c++) {
-            if (antes[l][c] &amp;&amp; antes[l][c] !== depois[l][c])
-                sairam.push({ l, c, cor: antes[l][c] });
-            if (depois[l][c] &amp;&amp; depois[l][c] !== antes[l][c])
-                chegaram.push({ l, c, cor: depois[l][c] });
-        }
-    }
-    if (chegaram.length !== 1) return;
-    const de = sairam.find(p =&gt; p.cor === chegaram[0].cor);
-    if (de) deslizar(de, chegaram[0]);
+<p>É a outra valorização: usar o Canvas para melhorar a apresentação, por exemplo com animações do movimento das peças. Quando uma peça muda de casa, desliza em linha reta da origem até ao destino em 300 ms (<code>DURACAO</code>). O <code>deslizar</code> é chamado onde a peça se move: no <code>Jogo.fazerPasso</code> (jogador), no <code>executarJogadaIA</code> (computador, um salto de cada vez) e, online, no <code>receberUpdate</code> quando a vez muda. O Canvas é criado no <code>criarTabuleiro</code>, entre as linhas e as casas, com 340×340 px: no CSS fica 20 px para fora do tabuleiro, para as peças das bordas caberem inteiras.</p>
+<pre>this.tab.aplicar(passo);
+deslizar(passo.de, passo.para, <span class="s">'branca'</span>); <span class="c">// no fazerPasso; no executarJogadaIA é 'preta'</span>
+
+<span class="c">// no receberUpdate: a peça andou da primeira casa selecionada até à última casa clicada</span>
+if (dados.position &amp;&amp; dados.turn !== vez &amp;&amp; selecao.length &gt; 0) {
+    const de = { l: selecao[0].row, c: selecao[0].column };
+    const para = { l: dados.position.row, c: dados.position.column };
+    deslizar(de, para, jogadores[vez] === <span class="s">'Blue'</span> ? <span class="s">'azul'</span> : <span class="s">'vermelha'</span>);
 }</pre>
-<pre>function deslizar(de, para) {
+<pre>function deslizar(de, para, cor) {
     const tela = $(<span class="s">'animacao'</span>);
     const ctx = tela.getContext(<span class="s">'2d'</span>);
-    ctx.fillStyle = COR_PECA[para.cor];
+    ctx.fillStyle = COR_PECA[cor];
     <span class="c">// ... sombra igual à do CSS (shadowColor, shadowBlur, shadowOffsetY)</span>
     animada = para;
     casasDiv[para.l][para.c].classList.add(<span class="s">'escondido'</span>);
@@ -450,10 +424,10 @@ Ficheiros: jogo.js (+9 −2), README.md (+1 −1).</p>
     <li><code>requestAnimationFrame</code> pede ao navegador para chamar <code>passo</code> antes do próximo frame (cerca de 60 por segundo) e passa-lhe o tempo em ms. <code>t</code> vai de 0 a 1 com o tempo, e a posição é a origem mais a fração <code>t</code> do caminho. Em cada frame, o <code>clearRect</code> apaga o círculo anterior.</li>
     <li><code>getContext('2d')</code> dá o contexto de desenho. A peça é um <code>arc</code> de raio 20 (as <code>div</code> têm 40 px) preenchido com <code>fill</code>, com as cores do CSS (<code>COR_PECA</code>) e a mesma sombra.</li>
     <li>Enquanto a peça desliza, a casa de destino tem a classe <code>escondido</code>, para a peça não aparecer duas vezes. A casa fica em <code>animada</code>, e o <code>desenhar</code> mantém-na escondida se for chamado a meio (por exemplo, quando a vez passa ao computador).</li>
-    <li>As peças que só desaparecem (capturadas ou sopradas) não são animadas, e no início de um jogo mudam muitas casas e não se anima nada. Online, cada salto de uma captura é aplicado logo ao tabuleiro (ponto 5), e por isso é animado um a um, como contra o computador.</li>
+    <li>Contra o computador cada salto de uma captura é animado. Online o servidor só muda o <code>pieces</code> no fim da jogada, e por isso a captura desliza de uma vez, do início ao fim.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um Canvas falso e um <code>requestAnimationFrame</code> controlado (posição em cada frame, destino escondido, fim limpo, captura online e sopro) e no Chrome, com uma jogada e a resposta do computador: a meio dos 300 ms o Canvas tem a peça pintada (cerca de 1250 píxeis, a área de um círculo de raio 20) e no fim fica limpo.<br>
-Ficheiros: jogo.js (+84), estilos.css (+7).</p>
+<p class="teste">Teste: no Chrome, contando as chamadas ao <code>deslizar</code>: um movimento e uma captura dupla contra o computador, a resposta do computador e uma jogada online (nas duas páginas, com a cor certa) são animados; escolher ou largar uma peça, um salto a meio, uma jogada inválida e o início do jogo não. A casa de destino volta a aparecer no fim.<br>
+Ficheiros: jogo.js (+84), estilos.css (+7); na simplificação de 09/12, jogo.js (+15 −40).</p>
 
 </body>
 </html>
