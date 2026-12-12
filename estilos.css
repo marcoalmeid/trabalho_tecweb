@@ -75,7 +75,7 @@ select {
 
 button {
     background: #7a4a1e;
-    color: white;
+    color: #fff;
     border: none;
     border-radius: 5px;
     padding: 8px 12px;
@@ -136,9 +136,9 @@ button:disabled {
 .preta { background: #222; box-shadow: 0 2px 4px #555; }
 .azul { background: #2f6fde; box-shadow: 0 2px 4px #555; }
 .vermelha { background: #d33a2c; box-shadow: 0 2px 4px #555; }
-.selecionada { outline: 4px solid orange; }
-.destino { background: limegreen; transform: scale(0.5); }
-.soprar { outline: 3px dashed red; cursor: crosshair; }
+.selecionada { outline: 4px solid #ffa500; }
+.destino { background: #32cd32; transform: scale(0.5); }
+.soprar { outline: 3px dashed #f00; cursor: crosshair; }
 .capturavel { outline: 3px solid #cc0000; }
 
 #aviso {

@@ -152,6 +152,8 @@ function update(query, request, response) {
     if (!jogo || !pertence(jogo, query.nick)) return responder(response, 400, { error: 'Invalid game reference' });
 
     response.writeHead(200, CABECALHOS_SSE);
+    // comentário SSE (começa por ':'), que o EventSource ignora: obriga o Node a enviar já os cabeçalhos
+    response.write(':\n\n');
     jogo.ligacoes.push(response);
     request.on('close', () => {
         const i = jogo.ligacoes.indexOf(response);

@@ -34,7 +34,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 3.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto e na simplificação de 09/12. Última atualização: 09/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto e na simplificação de 09/12. Última atualização: 12/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -227,6 +227,8 @@ Ficheiros: partidas.js.</p>
 <pre>function update(query, request, response) {
     <span class="c">// ... valida nick e game (400 «Invalid game reference» se o jogo não existir)</span>
     response.writeHead(200, CABECALHOS_SSE);
+    <span class="c">// comentário SSE (começa por ':'), que o EventSource ignora: obriga o Node a enviar já os cabeçalhos</span>
+    response.write(<span class="s">':\n\n'</span>);
     jogo.ligacoes.push(response);
     request.on(<span class="s">'close'</span>, () =&gt; {
         const i = jogo.ligacoes.indexOf(response);
@@ -243,9 +245,10 @@ function enviar(jogo, dados) {
 <ul>
     <li>No <code>update</code> não se chama <code>response.end()</code>: a ligação fica aberta até ao fim do jogo, ou até o cliente fechar o <code>EventSource</code> (evento <code>close</code>).</li>
     <li>Todos os updates de jogada saem da função <code>estado</code>: <code>position</code>, <code>selected</code>, <code>pieces</code>, <code>initial</code>, <code>turn</code>, <code>players</code> e <code>acceptedDraw</code>.</li>
+    <li>O <code>writeHead</code> sozinho não envia nada: o Node junta os cabeçalhos à primeira escrita. Sem o <code>':\n\n'</code>, quem espera por adversário ficava sem resposta até ao emparelhamento, e o proxy do twserver podia cortar a ligação. Uma linha começada por <code>:</code> é um comentário em Server-Sent Events e não chega ao <code>onmessage</code>.</li>
 </ul>
-<p class="teste">Teste: pedidos HTTP (o primeiro jogador fica à espera sem eventos, recebe o estado quando chega o segundo, o segundo recebe-o ao ligar, e um nick ou jogo inválido dá 400).<br>
-Ficheiros: partidas.js.</p>
+<p class="teste">Teste: pedidos HTTP (o primeiro jogador fica à espera sem eventos, recebe o estado quando chega o segundo, o segundo recebe-o ao ligar, e um nick ou jogo inválido dá 400). Na correção de 12/12, os cabeçalhos do primeiro jogador passaram a chegar 2 ms depois do pedido, em vez de só no emparelhamento.<br>
+Ficheiros: partidas.js; na correção de 12/12, partidas.js (+2).</p>
 
 
 <h2>8. <code>notify</code> com as regras: vez, sopro e capturas múltiplas</h2>

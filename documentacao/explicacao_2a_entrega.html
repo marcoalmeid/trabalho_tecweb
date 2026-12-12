@@ -32,7 +32,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 2.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 09/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 12/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -114,51 +114,59 @@ Ficheiros: jogo.js (+11), index.html (+2 −2).</p>
 
 
 <h2>3. <code>join</code> com o número do grupo e mensagem de espera</h2>
-<p>Com «Outro jogador» escolhido e depois de entrar, o Iniciar chama <code>juntar</code>, que faz o pedido <code>join</code> com o grupo, o nick e a senha. O servidor emparelha-nos com quem estiver à espera, ou deixa-nos à espera, e responde logo com o identificador do jogo (<code>game</code>). A página guarda-o em <code>idJogo</code>, porque o <code>update</code>, o <code>notify</code>, o <code>draw</code> e o <code>leave</code> também o pedem. Depois mostra «À espera de um adversário...» e desativa o Iniciar.</p>
+<p>Com «Outro jogador» escolhido e depois de entrar, o Iniciar chama <code>juntar</code>, que faz o pedido <code>join</code> com o grupo, o nick e a senha. O servidor emparelha-nos com quem estiver à espera, ou deixa-nos à espera, e responde logo com o identificador do jogo (<code>game</code>). Com ele, o <code>juntar</code> cria um <code>JogoOnline</code>, a classe do jogo contra outro jogador, que o guarda em <code>this.id</code>, porque o <code>update</code>, o <code>notify</code>, o <code>draw</code> e o <code>leave</code> também o pedem. O construtor mostra «À espera de um adversário...» e desativa o Iniciar.</p>
 <pre>const GRUPO = 15; <span class="c">// número do grupo na pauta, para só emparelhar com jogadores do grupo</span>
 
 function juntar() {
     pedido(<span class="s">'join'</span>, { group: GRUPO, nick: utilizador, password: senha })
         .then(dados =&gt; {
             if (dados.error) return aviso(dados.error);
-            idJogo = dados.game;
-            <span class="c">// ... abre o EventSource (ponto 4)</span>
-            $(<span class="s">'btn-iniciar'</span>).disabled = true;
-            $(<span class="s">'btn-desistir'</span>).disabled = false; <span class="c">// ponto 9</span>
-            $(<span class="s">'mensagem'</span>).textContent = <span class="s">'À espera de um adversário...'</span>;
+            jogo = new JogoOnline(dados.game);
             aviso(<span class="s">''</span>);
         })
         .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
-}</pre>
+}
+
+class JogoOnline {
+    constructor(id) {
+        this.id = id;
+        <span class="c">// ... jogadores, vez, pecas, selecao e propostas (pontos 5 e 8)</span>
+        this.fim = false;
+        <span class="c">// ... abre o EventSource (ponto 4)</span>
+        $(<span class="s">'btn-iniciar'</span>).disabled = true;
+        $(<span class="s">'btn-desistir'</span>).disabled = false; <span class="c">// ponto 9</span>
+        $(<span class="s">'mensagem'</span>).textContent = <span class="s">'À espera de um adversário...'</span>;
+    }</pre>
 <ul>
     <li>Usa a mesma função <code>pedido</code> do ponto 1. Desta vez as variáveis não têm o nome das propriedades, por isso escreve-se <code>nick: utilizador</code> em vez da forma curta.</li>
+    <li>Até 12/12, o jogo online eram 7 variáveis globais (<code>idJogo</code>, <code>fonte</code>, ...) e 8 funções. Passaram para a classe <code>JogoOnline</code>, ao lado do <code>Jogo</code> da 1.ª entrega, porque o enunciado valoriza a orientação a objetos, e no contador das aulas o <code>EventSource</code> também é criado no construtor. Cada jogo é um objeto novo, e por isso no fim já não é preciso pôr as variáveis a <code>null</code>. Os pontos seguintes mostram o código já na classe.</li>
     <li>A resposta ao <code>join</code> não diz se já há adversário. Isso só se sabe quando chegar o primeiro <code>update</code> (ponto 4), por isso a mensagem de espera aparece sempre.</li>
     <li>O Iniciar fica desativado para não se fazer outro <code>join</code> durante a espera.</li>
     <li>Erros: se o nick e a senha não corresponderem, o servidor responde 401 com <code>error</code>, e a mensagem aparece na área de mensagens.</li>
 </ul>
-<p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real.<br>
-Ficheiros: jogo.js (+16 −1).</p>
+<p class="teste">Teste: simulação em Node com um servidor falso (sem login, erro no join, servidor em baixo, join normal) e um join com dados não registados no servidor real. Na passagem para a classe: duas páginas simuladas em Node contra o servidor do grupo a correr localmente (espera, jogadas com animação, sopro, empate, desistir e sair, update recusado) e um jogo completo contra o computador em cada nível.<br>
+Ficheiros: jogo.js (+16 −1); na passagem para a classe JogoOnline (12/12), jogo.js (+119 −115), README.md (+1), CLAUDE.md (+2 −1).</p>
 
 
 <h2>4. <code>EventSource</code> para o <code>update</code>, fechado no fim de cada jogo</h2>
-<p>Logo a seguir ao <code>join</code>, o <code>juntar</code> abre um <code>EventSource</code> para o pedido <code>update</code>, que é o único GET, com o nick e o game no URL. O servidor envia um evento sempre que o jogo muda, e cada evento passa por <code>receberUpdate</code>, que por agora só mostra de quem é a vez. Quando chega o <code>winner</code>, <code>terminarOnline</code> fecha o <code>EventSource</code> (o enunciado obriga a fechá-lo no fim de cada jogo), volta a ativar o Iniciar e mostra o resultado.</p>
-<pre>fonte = new EventSource(SERVIDOR + <span class="s">'update?nick='</span> + encodeURIComponent(utilizador)
-    + <span class="s">'&amp;game='</span> + encodeURIComponent(idJogo));
-fonte.onmessage = evento =&gt; receberUpdate(JSON.parse(evento.data));
+<p>Logo a seguir ao <code>join</code>, o construtor do <code>JogoOnline</code> abre um <code>EventSource</code> para o pedido <code>update</code>, que é o único GET, com o nick e o game no URL. O servidor envia um evento sempre que o jogo muda, e cada evento passa pelo método <code>receberUpdate</code>, que por agora só mostra de quem é a vez. Quando chega o <code>winner</code>, o método <code>terminar</code> fecha o <code>EventSource</code> (o enunciado obriga a fechá-lo no fim de cada jogo), volta a ativar o Iniciar e mostra o resultado.</p>
+<pre><span class="c">// no construtor do JogoOnline</span>
+this.fonte = new EventSource(SERVIDOR + <span class="s">'update?nick='</span> + encodeURIComponent(utilizador)
+    + <span class="s">'&amp;game='</span> + encodeURIComponent(id));
+this.fonte.onmessage = evento =&gt; this.receberUpdate(JSON.parse(evento.data));
 <span class="c">// ... onerror e onopen (ponto 7)</span>
 
-function receberUpdate(dados) {
+receberUpdate(dados) {
     <span class="c">// ... guarda a vez e desenha o pieces e o selected (ponto 5)</span>
-    if (<span class="s">'winner'</span> in dados) return terminarOnline(dados.winner);
-    mostrarMensagem(); <span class="c">// mensagem com a vez (pontos 5 e 10)</span>
+    if (<span class="s">'winner'</span> in dados) return this.terminar(dados.winner);
+    this.mostrarMensagem(); <span class="c">// mensagem com a vez (pontos 5 e 10)</span>
 }
 
-function terminarOnline(vencedor) {
-    fonte.close();
-    fonte = null;
-    idJogo = null;
-    <span class="c">// ... desenha o último tabuleiro sem casas destacadas e esquece o pecas (ponto 5)</span>
-    <span class="c">// ... esquece as propostas e desativa o empate e o Desistir (pontos 8 e 9)</span>
+terminar(vencedor) {
+    this.fim = true;
+    this.fonte.close();
+    <span class="c">// ... desenha o último tabuleiro sem casas destacadas (ponto 5)</span>
+    <span class="c">// ... desativa o empate e o Desistir (pontos 8 e 9)</span>
     $(<span class="s">'btn-iniciar'</span>).disabled = false;
     if (vencedor === null) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'O jogo terminou sem vencedor.'</span>;
     else if (vencedor === utilizador) $(<span class="s">'mensagem'</span>).textContent = <span class="s">'Ganhou!'</span>;
@@ -166,6 +174,7 @@ function terminarOnline(vencedor) {
 }</pre>
 <ul>
     <li>O <code>EventSource</code> mantém uma ligação aberta ao servidor (Server-Sent Events). A cada evento corre o <code>onmessage</code>, e o JSON vem como texto em <code>evento.data</code>, por isso passa pelo <code>JSON.parse</code>.</li>
+    <li>O <code>onmessage</code> é uma arrow function, e por isso o <code>this</code> lá dentro continua a ser o <code>JogoOnline</code>. Com <code>function</code>, o <code>this</code> seria o próprio <code>EventSource</code>.</li>
     <li>Os parâmetros do GET vão no URL, e por isso o <code>encodeURIComponent</code> codifica o nick e o game (por exemplo, um espaço passa a <code>%20</code>).</li>
     <li>Escreve-se <code>'winner' in dados</code> e não <code>if (dados.winner)</code>, porque o <code>winner</code> pode ser <code>null</code> (empate ou saída na espera) e <code>null</code> conta como falso.</li>
     <li>O primeiro update traz <code>pieces</code>, <code>initial</code>, <code>turn</code> e <code>players</code>, o que quer dizer que apareceu adversário. A mensagem de espera passa então a dizer de quem é a vez. A mensagem com o vencedor também já fica feita aqui. O tabuleiro desenhado a partir do <code>pieces</code> é o ponto 5.</li>
@@ -176,17 +185,17 @@ Ficheiros: jogo.js (+22).</p>
 
 <h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e do <code>selected</code></h2>
 <p>Cada update traz o <code>pieces</code>, que o servidor só muda no fim de cada jogada, e o <code>selected</code>, com as casas da jogada em curso. A página desenha os dois tal como vêm: as peças azuis e vermelhas e um contorno laranja nas casas do <code>selected</code>. As regras ficam todas no servidor, por isso online não há destinos a verde nem marcas de sopro, e a mensagem explica como se joga. As classes <code>.azul</code> e <code>.vermelha</code> são novas no CSS.</p>
-<pre>function receberUpdate(dados) {
+<pre>receberUpdate(dados) {
     if (dados.pieces) {
         <span class="c">// ... animação quando a vez muda (ponto 13)</span>
-        pecas = dados.pieces;
-        jogadores = dados.players;
-        vez = dados.turn;
-        selecao = dados.selected || [];
-        desenharOnline(pecas, selecao);
+        this.pecas = dados.pieces;
+        this.jogadores = dados.players;
+        this.vez = dados.turn;
+        this.selecao = dados.selected || [];
+        desenharOnline(this.pecas, this.selecao);
     }
     <span class="c">// ... acceptedDraw e winner (pontos 8 e 9)</span>
-    mostrarMensagem();
+    this.mostrarMensagem();
 }
 
 function desenharOnline(pecas, selecionadas) {
@@ -212,17 +221,17 @@ Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js
 
 
 <h2>6. Um <code>notify</code> por clique, incluindo soprar e repetir a última casa</h2>
-<p>Durante um jogo online (com <code>idJogo</code> preenchido), um clique numa casa chama <code>clicarOnline</code> em vez do <code>Jogo</code> da 1.ª entrega. Cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. Desde a correção de 03/12, os cliques fora da vez já não vão ao servidor.</p>
+<p>Um clique numa casa chama o <code>clicar</code> do jogo em curso: o do <code>Jogo</code> da 1.ª entrega ou, num jogo online, o do <code>JogoOnline</code>. Online, cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. Desde a correção de 03/12, os cliques fora da vez já não vão ao servidor.</p>
 <pre>casa.onclick = () =&gt; {
-    if (idJogo) clicarOnline(l, c);
-    else if (jogo) jogo.clicar(l, c);
+    if (jogo) jogo.clicar(l, c); <span class="c">// Jogo ou JogoOnline</span>
     else aviso(<span class="s">'Carregue em «Iniciar jogo» para começar.'</span>);
 };
 
-function clicarOnline(l, c) {
-    if (!pecas) return aviso(<span class="s">'Espere que apareça um adversário.'</span>);
-    if (vez !== utilizador) return aviso(<span class="s">'Espere pela jogada do adversário.'</span>);
-    pedido(<span class="s">'notify'</span>, { nick: utilizador, password: senha, game: idJogo,
+clicar(l, c) { <span class="c">// no JogoOnline</span>
+    if (this.fim) return aviso(<span class="s">'O jogo terminou. Carregue em «Iniciar jogo» para jogar outra vez.'</span>);
+    if (!this.pecas) return aviso(<span class="s">'Espere que apareça um adversário.'</span>);
+    if (this.vez !== utilizador) return aviso(<span class="s">'Espere pela jogada do adversário.'</span>);
+    pedido(<span class="s">'notify'</span>, { nick: utilizador, password: senha, game: this.id,
                        position: { row: l, column: c } })
         .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
         .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
@@ -230,7 +239,8 @@ function clicarOnline(l, c) {
 <ul>
     <li>O <code>onclick</code> de cada casa é criado dentro do ciclo que gera o tabuleiro. Como <code>l</code> e <code>c</code> são <code>let</code>, cada volta do ciclo tem variáveis novas, e por isso cada função se lembra da posição da sua casa (é uma <i>closure</i>).</li>
     <li>A posição vai no formato do servidor, <code>{ row, column }</code>. A resposta é <code>{}</code> ou <code>{ error }</code>, e <code>aviso(dados.error || '')</code> mostra o erro (por exemplo «not your turn to play») ou limpa o aviso.</li>
-    <li><code>pecas</code> só é preenchido no primeiro update, por isso <code>!pecas</code> quer dizer que ainda não há adversário. O <code>terminarOnline</code> volta a pô-lo a <code>null</code>.</li>
+    <li><code>this.pecas</code> só é preenchido no primeiro update, por isso <code>!this.pecas</code> quer dizer que ainda não há adversário. Depois do fim, o <code>this.fim</code> dá a mesma mensagem que contra o computador.</li>
+    <li>As duas classes têm métodos com o mesmo nome (<code>clicar</code>, <code>empate</code> e <code>desistir</code>) e o campo <code>fim</code>, e por isso o clique e os botões não precisam de saber contra quem se joga.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (clique durante a espera, notify normal e com erro, a sequência do exemplo do enunciado de soprar com captura múltipla, clique depois do fim e jogo contra o computador).<br>
 Ficheiros: jogo.js (+12 −1), index.html (+1).</p>
@@ -238,21 +248,21 @@ Ficheiros: jogo.js (+12 −1), index.html (+1).</p>
 
 <h2>7. Mostrar os erros do servidor na área de mensagens</h2>
 <p>Os pedidos POST já mostravam os erros: o <code>register</code>, o <code>join</code> e o <code>notify</code> põem o <code>error</code> da resposta no <code>aviso</code>, que fica na área de mensagens, e o <code>.catch</code> trata o servidor em baixo. Faltava o <code>update</code>. O <code>EventSource</code> não deixa ler a resposta de erro, só chama o <code>onerror</code>, e é pelo <code>readyState</code> que se sabe o que aconteceu. Se o servidor recusou o pedido (400, «Invalid game reference»), a ligação fecha de vez e o jogo acaba. Se a ligação só caiu, o navegador volta a ligar sozinho e o aviso desaparece quando a ligação voltar.</p>
-<pre>fonte.onerror = erroUpdate;
-fonte.onopen = () =&gt; aviso(<span class="s">''</span>);
+<pre>this.fonte.onerror = () =&gt; this.erroUpdate();
+this.fonte.onopen = () =&gt; aviso(<span class="s">''</span>);
 
-function erroUpdate() {
-    if (fonte.readyState === EventSource.CONNECTING) {
+erroUpdate() {
+    if (this.fonte.readyState === EventSource.CONNECTING) {
         aviso(<span class="s">'Perdeu-se a ligação ao servidor. A tentar de novo...'</span>);
     } else {
-        terminarOnline(null);
+        this.terminar(null);
         aviso(<span class="s">'O servidor recusou a ligação ao jogo.'</span>);
     }
 }</pre>
 <ul>
     <li>O <code>readyState</code> pode ser <code>CONNECTING</code> (0), <code>OPEN</code> (1) ou <code>CLOSED</code> (2). Uma resposta que não seja 200 deixa-o em <code>CLOSED</code>, e o navegador não volta a tentar. Se a rede falhar, fica em <code>CONNECTING</code> e o navegador tenta outra vez passados uns segundos.</li>
     <li>O <code>onopen</code> corre sempre que a ligação abre, tanto da primeira vez como depois de voltar a ligar. Por isso é ele que limpa o aviso de ligação perdida.</li>
-    <li>Com a ligação fechada o jogo não pode continuar, e por isso <code>terminarOnline(null)</code> faz a limpeza do fim do jogo: fecha a fonte, apaga o <code>idJogo</code> e volta a ativar o Iniciar.</li>
+    <li>Com a ligação fechada o jogo não pode continuar, e por isso <code>this.terminar(null)</code> faz a limpeza do fim do jogo: fecha a fonte, marca o jogo como acabado e volta a ativar o Iniciar.</li>
     <li>As mensagens do servidor vêm em inglês e aparecem tal como chegam, a vermelho, por baixo da mensagem do jogo.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (erros do register, join, update e notify, e a ligação a cair e a voltar) e, no Chrome, um update inválido ao servidor real, que dá um só <code>onerror</code> com <code>readyState</code> 2.<br>
@@ -260,26 +270,26 @@ Ficheiros: jogo.js (+13).</p>
 
 
 <h2>8. Empate com <code>draw</code> e aviso quando o adversário propõe</h2>
-<p>Num jogo online, o botão de empate fica ativo quando aparece o adversário e faz o pedido <code>draw</code>, que serve para propor e para aceitar, mesmo fora da vez. O servidor avisa os dois jogadores pelo <code>update</code>, com o <code>acceptedDraw</code> (quem já propôs). Quando lá estão os dois nicks, o update traz também <code>winner: null</code> e o jogo acaba empatado. Como nem todos os updates trazem o <code>turn</code> e o <code>acceptedDraw</code>, os últimos ficam guardados em <code>vez</code> e <code>propostas</code>.</p>
-<pre>function empateOnline() {
-    pedido(<span class="s">'draw'</span>, { nick: utilizador, password: senha, game: idJogo })
+<p>Num jogo online, o botão de empate fica ativo quando aparece o adversário e faz o pedido <code>draw</code>, que serve para propor e para aceitar, mesmo fora da vez. O servidor avisa os dois jogadores pelo <code>update</code>, com o <code>acceptedDraw</code> (quem já propôs). Quando lá estão os dois nicks, o update traz também <code>winner: null</code> e o jogo acaba empatado. Como nem todos os updates trazem o <code>turn</code> e o <code>acceptedDraw</code>, os últimos ficam guardados em <code>this.vez</code> e <code>this.propostas</code>.</p>
+<pre>empate() { <span class="c">// no JogoOnline</span>
+    pedido(<span class="s">'draw'</span>, { nick: utilizador, password: senha, game: this.id })
         .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
         .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
 }
 
 <span class="c">// no receberUpdate</span>
-if (dados.acceptedDraw) propostas = dados.acceptedDraw;
+if (dados.acceptedDraw) this.propostas = dados.acceptedDraw;
 
 <span class="c">// no mostrarMensagem, depois do texto com a vez (ponto 10)</span>
-const adversarioPropos = propostas.length &gt; 0 &amp;&amp; !propostas.includes(utilizador);
+const adversarioPropos = this.propostas.length &gt; 0 &amp;&amp; !this.propostas.includes(utilizador);
 if (adversarioPropos) texto += <span class="s">' O adversário propôs empate.'</span>;
-else if (propostas.length &gt; 0) texto += <span class="s">' Propôs empate, falta o adversário aceitar.'</span>;
+else if (this.propostas.length &gt; 0) texto += <span class="s">' Propôs empate, falta o adversário aceitar.'</span>;
 $(<span class="s">'mensagem'</span>).textContent = texto;
 $(<span class="s">'btn-empate'</span>).disabled = false;
 $(<span class="s">'btn-empate'</span>).textContent = adversarioPropos ? <span class="s">'Aceitar empate'</span> : <span class="s">'Propor empate'</span>;</pre>
 <ul>
     <li><code>includes</code> diz se um valor está no array. Se o <code>acceptedDraw</code> tem um nick que não é o nosso, foi o adversário que propôs, e o botão passa a «Aceitar empate» (faz o mesmo pedido).</li>
-    <li>O <code>onclick</code> do botão chama <code>empateOnline</code> se houver <code>idJogo</code>, e senão o <code>jogo.empate()</code> da 1.ª entrega. No fim, o <code>terminarOnline</code> desativa o botão e esvazia <code>propostas</code>.</li>
+    <li>O <code>onclick</code> do botão é só <code>jogo.empate()</code>: num jogo online corre o método do <code>JogoOnline</code>, e contra o computador o do <code>Jogo</code> da 1.ª entrega. No fim, o <code>terminar</code> desativa o botão.</li>
     <li>O enunciado não diz se a proposta se perde quando alguém joga. Se vier um <code>acceptedDraw</code> vazio, o aviso desaparece.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (propor fora da vez, proposta do adversário, empate por acordo, erro do draw e empate contra o computador).<br>
@@ -287,37 +297,38 @@ Ficheiros: jogo.js (+28 −5), index.html (+1).</p>
 
 
 <h2>9. Desistir com <code>leave</code> e mostrar o vencedor</h2>
-<p>Num jogo online, o botão Desistir faz o pedido <code>leave</code>. Fica ativo logo a seguir ao <code>join</code>, porque também serve para sair da espera. Na espera, o <code>leave</code> não tem consequências e o update traz <code>winner: null</code>. Com o jogo a decorrer, o adversário ganha e o update traz o nick dele. O vencedor aparece com o <code>terminarOnline</code> do ponto 4 («Ganhou!» ou «Perdeu! Ganhou rui.»), que agora também desativa o Desistir. Sair da sessão a meio de um jogo online também conta como desistir.</p>
-<pre>function desistirOnline() {
-    pedido(<span class="s">'leave'</span>, { nick: utilizador, password: senha, game: idJogo })
+<p>Num jogo online, o botão Desistir faz o pedido <code>leave</code>. Fica ativo logo a seguir ao <code>join</code>, porque também serve para sair da espera. Na espera, o <code>leave</code> não tem consequências e o update traz <code>winner: null</code>. Com o jogo a decorrer, o adversário ganha e o update traz o nick dele. O vencedor aparece com o <code>terminar</code> do ponto 4 («Ganhou!» ou «Perdeu! Ganhou rui.»), que agora também desativa o Desistir. Sair da sessão a meio de um jogo também conta como desistir.</p>
+<pre>desistir() { <span class="c">// no JogoOnline</span>
+    pedido(<span class="s">'leave'</span>, { nick: utilizador, password: senha, game: this.id })
         .then(dados =&gt; aviso(dados.error || <span class="s">''</span>))
         .catch(() =&gt; aviso(<span class="s">'Não foi possível contactar o servidor.'</span>));
 }
 
-$(<span class="s">'btn-desistir'</span>).onclick = function () {
-    if (idJogo) desistirOnline();
-    else jogo.terminar(PRETO, <span class="s">'Desistiu do jogo.'</span>);
-};
+desistir() { <span class="c">// no Jogo</span>
+    this.terminar(PRETO, <span class="s">'Desistiu do jogo.'</span>);
+}
+
+$(<span class="s">'btn-desistir'</span>).onclick = () =&gt; jogo.desistir();
 
 $(<span class="s">'btn-sair'</span>).onclick = function () {
-    if (idJogo) desistirOnline(); <span class="c">// sair a meio de um jogo online é desistir</span>
+    if (jogo &amp;&amp; !jogo.fim) jogo.desistir(); <span class="c">// sair a meio de um jogo é desistir</span>
     utilizador = null;
     <span class="c">// ... o resto do ponto 1</span>
 };</pre>
 <ul>
     <li>O <code>leave</code> responde logo com <code>{}</code>, e a página espera pelo update com o <code>winner</code>, que chega aos dois jogadores. Assim o fim do jogo fica num só sítio, seja vitória, desistência ou empate.</li>
     <li>No Sair, o objeto do pedido é criado antes de <code>utilizador</code> e <code>senha</code> passarem a <code>null</code>, por isso o <code>leave</code> leva o nick e a senha certos. Sem isto, o jogo ficava aberto sem utilizador.</li>
-    <li>Contra o computador, o Desistir continua a terminar o <code>Jogo</code> local, como na 1.ª entrega.</li>
+    <li>Contra o computador, o Desistir termina o <code>Jogo</code> local, como na 1.ª entrega. Desde 12/12, sair a meio de um jogo contra o computador também é desistir, como as instruções já diziam. A derrota fica com o nick de quem saiu, porque o <code>registar</code> corre antes de o <code>utilizador</code> passar a <code>null</code>.</li>
 </ul>
 <p class="teste">Teste: simulação em Node (desistir na espera e a meio do jogo, o adversário a desistir, erro do leave, sair da sessão com e sem jogo e desistir contra o computador).<br>
 Ficheiros: jogo.js (+14 −1), index.html (+1).</p>
 
 
 <h2>10. Contar com o timeout de 2 minutos</h2>
-<p>Quem tem a vez e não joga em 2 minutos perde: o servidor faz um <code>leave</code> automático e manda aos dois o update com o <code>winner</code>, por exemplo <code>{"winner": "zp"}</code>. A página não precisa de contar o tempo, porque esse update já é tratado pelo <code>terminarOnline</code> (pontos 4 e 9), que fecha o <code>EventSource</code> e mostra o vencedor. O que faltava era avisar o jogador: a mensagem da sua vez passa a dizer que tem 2 minutos, e as instruções explicam o que acontece quando o tempo acaba.</p>
+<p>Quem tem a vez e não joga em 2 minutos perde: o servidor faz um <code>leave</code> automático e manda aos dois o update com o <code>winner</code>, por exemplo <code>{"winner": "zp"}</code>. A página não precisa de contar o tempo, porque esse update já é tratado pelo <code>terminar</code> do <code>JogoOnline</code> (pontos 4 e 9), que fecha o <code>EventSource</code> e mostra o vencedor. O que faltava era avisar o jogador: a mensagem da sua vez passa a dizer que tem 2 minutos, e as instruções explicam o que acontece quando o tempo acaba.</p>
 <pre><span class="c">// no mostrarMensagem (ponto 5)</span>
-let texto = <span class="s">'Vez de '</span> + vez + <span class="s">'.'</span>;
-if (vez === utilizador) {
+let texto = <span class="s">'Vez de '</span> + this.vez + <span class="s">'.'</span>;
+if (this.vez === utilizador) {
     texto = <span class="s">'É a sua vez (tem 2 minutos para jogar): clique na peça e depois no destino. '</span>
         + <span class="s">'Numa captura, clique nos saltos e outra vez na última casa para terminar.'</span>;
 }</pre>
@@ -388,10 +399,10 @@ Ficheiros: jogo.js (+9 −2), README.md (+1 −1).</p>
 deslizar(passo.de, passo.para, <span class="s">'branca'</span>); <span class="c">// no fazerPasso; no executarJogadaIA é 'preta'</span>
 
 <span class="c">// no receberUpdate: a peça andou da primeira casa selecionada até à última casa clicada</span>
-if (dados.position &amp;&amp; dados.turn !== vez &amp;&amp; selecao.length &gt; 0) {
-    const de = { l: selecao[0].row, c: selecao[0].column };
+if (dados.position &amp;&amp; dados.turn !== this.vez &amp;&amp; this.selecao.length &gt; 0) {
+    const de = { l: this.selecao[0].row, c: this.selecao[0].column };
     const para = { l: dados.position.row, c: dados.position.column };
-    deslizar(de, para, jogadores[vez] === <span class="s">'Blue'</span> ? <span class="s">'azul'</span> : <span class="s">'vermelha'</span>);
+    deslizar(de, para, this.jogadores[this.vez] === <span class="s">'Blue'</span> ? <span class="s">'azul'</span> : <span class="s">'vermelha'</span>);
 }</pre>
 <pre>function deslizar(de, para, cor) {
     const tela = $(<span class="s">'animacao'</span>);

@@ -23,6 +23,7 @@ Para arrancar o servidor localmente: `node index.js` (porta 8115).
   - Médio: metade das vezes prefere capturas
   - Difícil: minimax com cortes alfa-beta
 - `Jogo`: estado de um jogo (vez, peça selecionada, sopro, empate, fim) e atualização da página
+- `JogoOnline`: jogo contra outro jogador, que recebe os updates por `EventSource` e envia cada clique num `notify`
 
 O tabuleiro é gerado em JavaScript: as linhas em SVG e uma `div` por cada posição.
 

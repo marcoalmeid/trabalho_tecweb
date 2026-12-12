@@ -32,7 +32,8 @@ Somos estudantes universitários e o trabalho tem de parecer feito por estudante
 - Não criar camadas de abstração, classes utilitárias genéricas nem padrões de desenho (Factory,
   Observer, etc.).
 - A orientação a objetos é valorizada pelo enunciado, mas com poucas classes. Neste momento são
-  `Tabuleiro` (peças e regras), `IA` e `Jogo` (estado e página), e o resto são funções simples.
+  `Tabuleiro` (peças e regras), `IA`, `Jogo` (estado e página) e `JogoOnline` (jogo contra outro
+  jogador), e o resto são funções simples.
 - Se for fácil, manter a lógica do jogo separada da DOM: na 2.ª entrega as jogadas vão passar pelo servidor.
 
 ### Estilo JavaScript
