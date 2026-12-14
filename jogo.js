@@ -405,6 +405,7 @@ class JogoOnline {
         this.pecas = null;     // pieces do último update, null enquanto não há adversário
         this.selecao = [];     // selected do último update: a primeira casa é a da peça que se está a mover
         this.propostas = [];   // último acceptedDraw: quem já propôs o empate
+        this.soprada = null;   // casa soprada nesta vez, que o pieces só esvazia no fim da jogada
         this.fim = false;
 
         // o servidor envia um update por Server-Sent Events sempre que o jogo muda
@@ -427,11 +428,18 @@ class JogoOnline {
                 const para = { l: dados.position.row, c: dados.position.column };
                 deslizar(de, para, this.jogadores[this.vez] === 'Blue' ? 'azul' : 'vermelha');
             }
+            // sopro: a vez não mudou e a única casa selecionada tem uma peça de quem não tem a vez
+            const sel = dados.selected || [];
+            if (dados.turn !== this.vez) this.soprada = null;
+            else if (sel.length === 1) {
+                const cor = dados.pieces[sel[0].row][sel[0].column];
+                if (cor && cor !== dados.players[dados.turn]) this.soprada = { l: sel[0].row, c: sel[0].column };
+            }
             this.pecas = dados.pieces;
             this.jogadores = dados.players;
             this.vez = dados.turn;
-            this.selecao = dados.selected || [];
-            desenharOnline(this.pecas, this.selecao);
+            this.selecao = sel;
+            desenharOnline(this.pecas, this.selecao, this.soprada);
         }
         if (dados.acceptedDraw) this.propostas = dados.acceptedDraw;
         if ('winner' in dados) return this.terminar(dados.winner);
@@ -459,7 +467,7 @@ class JogoOnline {
     terminar(vencedor) {
         this.fim = true;
         this.fonte.close();
-        if (this.pecas) desenharOnline(this.pecas, []); // último tabuleiro, sem casas destacadas
+        if (this.pecas) desenharOnline(this.pecas, [], this.soprada); // último tabuleiro, sem casas destacadas
         $('btn-iniciar').disabled = false;
         $('btn-empate').disabled = true;
         $('btn-empate').textContent = 'Propor empate';
@@ -624,12 +632,14 @@ function desenhar(tab, selecionada = null, destinos = [], soprar = [], capturave
 }
 
 // Tabuleiro online como vem do servidor ('Blue', 'Red' ou null), com as casas do selected destacadas
-function desenharOnline(pecas, selecionadas) {
+// e a casa soprada já vazia
+function desenharOnline(pecas, selecionadas, soprada) {
     for (let l = 0; l < 5; l++) {
         for (let c = 0; c < 5; c++) {
+            const cor = igual({ l, c }, soprada) ? null : pecas[l][c];
             let classe = 'casa';
-            if (pecas[l][c] === 'Blue') classe += ' azul';
-            if (pecas[l][c] === 'Red') classe += ' vermelha';
+            if (cor === 'Blue') classe += ' azul';
+            if (cor === 'Red') classe += ' vermelha';
             if (selecionadas.some(p => p.row === l && p.column === c)) classe += ' selecionada';
             if (igual({ l, c }, animada)) classe += ' escondido';
             casasDiv[l][c].className = classe;

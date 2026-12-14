@@ -32,7 +32,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 2.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 12/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo. No fim de cada ponto estão os ficheiros alterados no commit desse ponto, com as linhas acrescentadas (+) e removidas (−). Última atualização: 14/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -184,26 +184,34 @@ Ficheiros: jogo.js (+22).</p>
 
 
 <h2>5. Desenhar o tabuleiro a partir do <code>pieces</code> e do <code>selected</code></h2>
-<p>Cada update traz o <code>pieces</code>, que o servidor só muda no fim de cada jogada, e o <code>selected</code>, com as casas da jogada em curso. A página desenha os dois tal como vêm: as peças azuis e vermelhas e um contorno laranja nas casas do <code>selected</code>. As regras ficam todas no servidor, por isso online não há destinos a verde nem marcas de sopro, e a mensagem explica como se joga. As classes <code>.azul</code> e <code>.vermelha</code> são novas no CSS.</p>
+<p>Cada update traz o <code>pieces</code>, que o servidor só muda no fim de cada jogada, e o <code>selected</code>, com as casas da jogada em curso. A página desenha os dois tal como vêm: as peças azuis e vermelhas e um contorno laranja nas casas do <code>selected</code>. As regras ficam todas no servidor, por isso online não há destinos a verde nem marcas de sopro, e a mensagem explica como se joga. As classes <code>.azul</code> e <code>.vermelha</code> são novas no CSS. A exceção é o sopro: o servidor só tira a peça soprada do <code>pieces</code> no fim da jogada, como o <code>twserver</code>, e por isso a página guarda essa casa em <code>soprada</code> e desenha-a vazia até a vez mudar.</p>
 <pre>receberUpdate(dados) {
     if (dados.pieces) {
         <span class="c">// ... animação quando a vez muda (ponto 13)</span>
+        <span class="c">// sopro: a vez não mudou e a única casa selecionada tem uma peça de quem não tem a vez</span>
+        const sel = dados.selected || [];
+        if (dados.turn !== this.vez) this.soprada = null;
+        else if (sel.length === 1) {
+            const cor = dados.pieces[sel[0].row][sel[0].column];
+            if (cor &amp;&amp; cor !== dados.players[dados.turn]) this.soprada = { l: sel[0].row, c: sel[0].column };
+        }
         this.pecas = dados.pieces;
         this.jogadores = dados.players;
         this.vez = dados.turn;
-        this.selecao = dados.selected || [];
-        desenharOnline(this.pecas, this.selecao);
+        this.selecao = sel;
+        desenharOnline(this.pecas, this.selecao, this.soprada);
     }
     <span class="c">// ... acceptedDraw e winner (pontos 8 e 9)</span>
     this.mostrarMensagem();
 }
 
-function desenharOnline(pecas, selecionadas) {
+function desenharOnline(pecas, selecionadas, soprada) {
     for (let l = 0; l &lt; 5; l++) {
         for (let c = 0; c &lt; 5; c++) {
+            const cor = igual({ l, c }, soprada) ? null : pecas[l][c];
             let classe = <span class="s">'casa'</span>;
-            if (pecas[l][c] === <span class="s">'Blue'</span>) classe += <span class="s">' azul'</span>;
-            if (pecas[l][c] === <span class="s">'Red'</span>) classe += <span class="s">' vermelha'</span>;
+            if (cor === <span class="s">'Blue'</span>) classe += <span class="s">' azul'</span>;
+            if (cor === <span class="s">'Red'</span>) classe += <span class="s">' vermelha'</span>;
             if (selecionadas.some(p =&gt; p.row === l &amp;&amp; p.column === c)) classe += <span class="s">' selecionada'</span>;
             if (igual({ l, c }, animada)) classe += <span class="s">' escondido'</span>; <span class="c">// ponto 13</span>
             casasDiv[l][c].className = classe;
@@ -215,13 +223,14 @@ function desenharOnline(pecas, selecionadas) {
     <li>As casas do <code>selected</code> vêm no formato do servidor, <code>{ row, column }</code>, e o <code>some</code> vê se a casa <code>(l, c)</code> está entre elas.</li>
     <li>O tabuleiro não roda: quem não começa joga do lado de cima. A cor das peças do utilizador aparece na mensagem («As suas peças são as azuis.»).</li>
     <li>Entre 03/12 e 09/12, a página aplicava cada casa clicada a um <code>Tabuleiro</code> (<code>tabOnline</code>) para mostrar a jogada a meio, com destinos e sopro. Saiu porque repetia no navegador as regras que o servidor já aplica.</li>
+    <li>Sabe-se que houve sopro porque a vez não mudou e a única casa do <code>selected</code> tem uma peça de quem não tem a vez. Uma proposta de empate logo a seguir à mudança de vez não engana, porque aí o <code>selected</code> vem vazio.</li>
 </ul>
-<p class="teste">Teste: 8 jogos online no Chrome entre dois jogadores, com o servidor do grupo a correr localmente (cerca de 600 jogadas): o tabuleiro fica igual nas duas páginas e bate com as regras, a peça escolhida fica destacada e não aparece nenhuma marca.<br>
-Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js (+127 −46), index.html (+3 −3), README.md (+1); na simplificação de 09/12, jogo.js (+36 −95), index.html (+1 −1), README.md (+1 −1).</p>
+<p class="teste">Teste: 8 jogos online no Chrome entre dois jogadores, com o servidor do grupo a correr localmente (cerca de 600 jogadas): o tabuleiro fica igual nas duas páginas e bate com as regras, a peça escolhida fica destacada e não aparece nenhuma marca. Na correção de 14/12 (sopro): 9 casos com updates simulados em Node (seleção, empate, sopro, fim da jogada, leave) e um sopro no Chrome entre dois jogadores, com o servidor local.<br>
+Ficheiros: jogo.js (+25 −1), estilos.css (+2); na correção de 03/12, jogo.js (+127 −46), index.html (+3 −3), README.md (+1); na simplificação de 09/12, jogo.js (+36 −95), index.html (+1 −1), README.md (+1 −1); na correção de 14/12, jogo.js (+16 −6).</p>
 
 
 <h2>6. Um <code>notify</code> por clique, incluindo soprar e repetir a última casa</h2>
-<p>Um clique numa casa chama o <code>clicar</code> do jogo em curso: o do <code>Jogo</code> da 1.ª entrega ou, num jogo online, o do <code>JogoOnline</code>. Online, cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: primeiro na peça do adversário e depois na sua, e no fim outra vez na última casa. Desde a correção de 03/12, os cliques fora da vez já não vão ao servidor.</p>
+<p>Um clique numa casa chama o <code>clicar</code> do jogo em curso: o do <code>Jogo</code> da 1.ª entrega ou, num jogo online, o do <code>JogoOnline</code>. Online, cada clique envia um <code>notify</code> com a posição. É o servidor que aplica as regras e responde aos dois jogadores pelo <code>update</code>. Soprar e terminar uma captura não precisam de código próprio, porque são só cliques: na peça do adversário antes de mover a sua (mesmo que já a tenha escolhido), e no fim outra vez na última casa. Desde a correção de 03/12, os cliques fora da vez já não vão ao servidor.</p>
 <pre>casa.onclick = () =&gt; {
     if (jogo) jogo.clicar(l, c); <span class="c">// Jogo ou JogoOnline</span>
     else aviso(<span class="s">'Carregue em «Iniciar jogo» para começar.'</span>);

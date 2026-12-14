@@ -88,4 +88,7 @@ Somos estudantes universitários e o trabalho tem de parecer feito por estudante
 - Testar as alterações antes de as dar como feitas: abrir o `index.html` no navegador, ou simular
   jogos em Node com uma DOM falsa. Atenção que há jogos que nunca acabam sem empate (peças a andar
   para os lados na última fila), e isso está certo.
+- O jogo online testa-se sempre com uma cópia local do servidor (`node index.js` numa pasta
+  temporária, com o `SERVIDOR` do `jogo.js` a apontar para `localhost`). Os testes em massa fazem-se
+  só localmente. No servidor publicado (twserver) fazem-se no máximo um ou dois testes.
 - Não fazer commits nem push sem o utilizador pedir.

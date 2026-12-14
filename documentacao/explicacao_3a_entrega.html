@@ -34,7 +34,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
 <body>
 
 <h1>Alquerque: 3.ª entrega, o que foi feito</h1>
-<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto e na simplificação de 09/12. Última atualização: 12/12/2026.</p>
+<p class="subtitulo">Explicação curta de cada ponto da lista de verificação do resumo da 3.ª fase. No fim de cada ponto estão os ficheiros alterados nesse ponto e na simplificação de 09/12. Última atualização: 14/12/2026.</p>
 <hr>
 
 <ul class="progresso">
@@ -50,7 +50,7 @@ Tamanho: no máximo 1 página por ponto pequeno e 2 por ponto grande.
     <li class="feito">10. Timeout de 2 minutos (feito)</li>
     <li class="feito">11. Ranking atualizado no fim do jogo (feito)</li>
     <li class="feito">12. Servir os ficheiros estáticos (feito)</li>
-    <li>13. Publicar no twserver-be (porta 8115)</li>
+    <li class="feito">13. Publicar no twserver-be (porta 8115) (feito)</li>
     <li class="feito">14. jogo.js a usar o servidor do grupo (feito)</li>
     <li>15. ZIP aceite no Mooshak até 11/12</li>
     <li>16. Marcar a apresentação</li>
@@ -279,10 +279,11 @@ function notify(dados, response) {
     <li>O jogador inicial joga com as <code>BRANCO</code> do <code>Tabuleiro</code>, que sobem, e o segundo com as <code>PRETO</code>, que descem.</li>
     <li>Cada jogo tem um só <code>Tabuleiro</code>. O <code>pieces</code> só é atualizado no fim de cada jogada (<code>mudarVez</code>), como no <code>twserver</code>, e por isso não é preciso uma cópia.</li>
     <li>Se o jogador não capturar quando podia, ou parar uma captura a meio, as peças que podem ser sopradas ficam em <code>jogo.soprar</code> para a vez do adversário.</li>
+    <li>Desde 14/12, o <code>soprarPeca</code> aceita o sopro mesmo depois de escolher uma peça (que é largada), como no jogo contra o computador, porque a regra só pede que seja antes de mover. Com uma peça escolhida, uma peça que não se pode soprar continua a dar «final position already occupied».</li>
     <li>O <code>vencedor</code> diz quem ganhou: perde quem fica sem peças ou, tendo a vez, não pode jogar nem soprar.</li>
 </ul>
-<p class="teste">Teste: 3000 jogos simulados (cerca de 345 mil jogadas) comparados com as regras escritas de novo a partir do enunciado: o servidor recusa todos os sopros e destinos inválidos e acaba os jogos ao mesmo tempo. Também os exemplos do enunciado por HTTP.<br>
-Ficheiros: regras.js, partidas.js; na simplificação de 09/12, partidas.js (+192 −266) e regras.js (+12 −26).</p>
+<p class="teste">Teste: 3000 jogos simulados (cerca de 345 mil jogadas) comparados com as regras escritas de novo a partir do enunciado: o servidor recusa todos os sopros e destinos inválidos e acaba os jogos ao mesmo tempo. Também os exemplos do enunciado por HTTP. Na correção de 14/12: os dois exemplos da página do sopro, o sopro com e sem peça escolhida, e 60 jogos aleatórios por HTTP com o servidor local (98 sopros, 43 deles depois de escolher uma peça, nenhum recusado).<br>
+Ficheiros: regras.js, partidas.js; na simplificação de 09/12, partidas.js (+192 −266) e regras.js (+12 −26); na correção de 14/12, partidas.js (+6 −2).</p>
 
 
 <h2>9. <code>leave</code> e <code>draw</code></h2>
@@ -370,13 +371,28 @@ Ficheiros: partidas.js.</p>
 Ficheiros: index.js.</p>
 
 
+<h2>13. Publicar no <code>twserver-be</code> (porta 8115)</h2>
+<p>Os ficheiros do cliente e do servidor foram copiados com <code>scp</code> para a pasta <code>alquerque</code> do <code>twserver-be</code>, passando pelo <i>jump server</i> <code>ssh.alunos.dcc.fc.up.pt</code>. Lá, o servidor foi arrancado com <code>setsid nohup</code>, para continuar a correr depois de sair da sessão SSH. O <code>twserver</code> encaminha <code>/grupo15/</code> e a porta 8115 para ele.</p>
+<pre>scp -J $U@ssh.alunos.dcc.fc.up.pt index.html *.css *.js $U@twserver-be:alquerque
+ssh -J $U@ssh.alunos.dcc.fc.up.pt $U@twserver-be
+cd alquerque
+setsid nohup node index.js &gt; servidor.log 2&gt;&amp;1 &lt; /dev/null &amp;</pre>
+<ul>
+    <li>O <code>$U</code> tem o número up (<code>U=up...</code>). A senha do LDAP do LabCC é pedida duas vezes, no <i>jump server</i> e no <code>twserver-be</code>.</li>
+    <li>O <code>utilizadores.json</code> e o <code>classificacoes.json</code> são criados lá pelo servidor, e o <code>scp</code> não lhes mexe.</li>
+    <li>Para publicar uma versão nova: copiar outra vez, parar o servidor com <code>pkill -u $USER -f "node index.js"</code> e voltar a arrancá-lo.</li>
+</ul>
+<p class="teste">Teste: <code>ranking</code> do grupo 15, a página e os ficheiros estáticos em <code>/grupo15/</code> e na porta 8115, a partir de fora da rede da faculdade (o <code>twserver-be</code> tem o Node v20.19.2).<br>
+Ficheiros: nenhum, só a publicação.</p>
+
+
 <h2>14. <code>jogo.js</code> a usar o servidor do grupo</h2>
 <p>Em <code>jogo.js</code>, a constante <code>SERVIDOR</code> aponta para o servidor do grupo 15 (<code>http://twserver.alunos.dcc.fc.up.pt/grupo15/</code>), com <code>GRUPO = 15</code>. O <code>README.md</code> tem a lista dos módulos do servidor e o comando para o arrancar localmente.</p>
 <pre>const SERVIDOR = <span class="s">'http://twserver.alunos.dcc.fc.up.pt/grupo15/'</span>;
 const GRUPO = 15; <span class="c">// número do grupo na pauta, para só emparelhar com jogadores do grupo</span></pre>
 <ul>
     <li>Todos os <code>fetch</code> e o <code>EventSource</code> usam <code>SERVIDOR</code>, por isso o cliente fala com o servidor do grupo em qualquer rede.</li>
-    <li>Ficam por fazer fora do repositório os pontos 13 (publicar no <code>twserver-be</code> na porta 8115), 15 (ZIP no Mooshak até 11/12) e 16 (marcar a apresentação).</li>
+    <li>Ficam por fazer fora do repositório os pontos 15 (ZIP no Mooshak) e 16 (marcar a apresentação).</li>
 </ul>
 <p class="teste">Teste: dois jogadores no Chrome, com uma cópia do <code>jogo.js</code> a apontar para o servidor local (login, <code>join</code>, jogos completos, empate, desistência e <code>ranking</code>).<br>
 Ficheiros: jogo.js, README.md.</p>

@@ -175,11 +175,15 @@ function jogar(jogo, p) {
     return soprarPeca(jogo, p);
 }
 
+// Pode soprar-se mesmo com uma peça escolhida, porque ainda não se moveu nada. A peça escolhida é largada
 function soprarPeca(jogo, p) {
-    if (jogo.selecionada) return 'final position already occupied';
-    if (!contem(jogo.soprar, p)) return 'you cannot blow this piece away!';
+    if (!contem(jogo.soprar, p)) {
+        if (jogo.selecionada) return 'final position already occupied';
+        return 'you cannot blow this piece away!';
+    }
     jogo.tab.casas[p.l][p.c] = null;
     jogo.soprar = [];
+    jogo.selecionada = null;
     jogo.selected = [posicao(p)];
 }
 
